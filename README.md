@@ -1,0 +1,177 @@
+# Holiday Rush: one warehouse, four answers
+
+**TL;DR.** An add-on for InterSystems Supply Chain Orchestrator (SCO) Community Edition that answers the four contest questions for warehouse `LOC-WARE-001`, as of the contest's "today", 2026-12-11:
+
+1. Supplier on-time rate: a cube, an SCO Business KPI, and one SCO issue per late supplier (6 issues, where SCO's stock KPI opens 673, one per late load).
+2. Which lot ships next: `GET /holidayrush/api/lot/next?item=PART006`, earliest expiry first, nothing within 21 days of expiry, and a reason when nothing ships.
+3. Humidity alerts: an Interoperability business service pulls the US National Weather Service every hour and opens one SCO issue per warehouse when damp air is coming, hours before it arrives.
+4. Dashboard: `http://localhost:52773/holidayrush/ui/dashboard.html`, one screen with three SCO Business KPIs, late sales orders, booked order value by product, the open HolidayRush issues, and the time of the last weather pull. An IRIS BI dashboard in the User Portal, installed with the code, shows the same 12-11 business snapshot. Its weekly humidity chart is built from the replayed readings, not the live pull, so those numbers differ from the tile; its open-issues table does include the live humidity issue when there is one. Each pivot supports drill-through to its shipments, lots, orders or readings.
+
+Install: `sh setup/setup.sh` (Docker, git, python3, curl). The setup script checks the dashboard's business numbers against the contest CSVs (the live weather is reported, not checked).
+
+![Dashboard](docs/dashboard.png)
+
+*Supplier, lot and order numbers are the 12-11 snapshot and match a fresh install. `183 of 297 readings` is how many of the NWS readings (observed hours plus forecast hours) were at or above 70% RH in the 10C drafty zone when the screenshot was taken; it will differ on your machine, or read `no value for live` before the first pull. The 8 open issues are the 6 supplier issues every install gets, a live `Humidity` issue that is open while a damp spell is under way or starts within 72 hours in the NWS data (and stays open if a later pull fails), and a `HumidityReplay` issue that appears after step 3 of *Check the four tasks yourself* below. That replay issue's `In 64 h` counts from the replay clock, 2026-12-15 13:00 UTC, set by the `POST /humidity/alerts?feed=replay&asOf=...` call in that step. A fresh install with dry weather shows 6 before step 3 and 7 after.*
+
+## Install
+
+You need Docker with the compose plugin (2.24.4 or newer), git, python3 and curl on a Linux or WSL2 shell, and internet access. Running, the two containers used about 1 GB of memory on our machine. The SCO image is about 1.6 GB compressed and the pull took 11 minutes on our line.
+
+```sh
+git clone https://github.com/vigohan95/holiday-rush-sco.git holiday-rush
+cd holiday-rush
+sh setup/setup.sh
+```
+
+What it does, in order:
+
+1. Clones the official [SCO Community Edition compose](https://github.com/intersystems-community/sco-community-setup-example) into `.sco-ce/` and the [contest dataset](https://github.com/isc-chlangle/sc-developer-contest-setup) into `.contest-data/`, each at the commit the checks were written against (`CE_REF`, `DATA_REF` to override). The CSVs stay where the organizers publish them. `setup/compose.local.yml` is layered over the official compose: the web port listens on 127.0.0.1 only and the superserver port 1972 is not published.
+2. Fixes two things that stop a fresh SCO CE from working: `external/` is created by Docker as root, so IRIS (uid 51773) can't write its data directory, and the shipped passwords are expired, so every REST call is a 401. Details in [setup/NOTES.md](setup/NOTES.md).
+3. Loads the 17 contest CSVs into SC_Data (30,938 rows, column names mapped explicitly). It loads only when all 17 tables are empty, and a table passes only if `docker exec` succeeds, `LOAD DATA` returns SQLCODE 0 and the row count matches the CSV; then the SHA-256 of the CSVs is stored in IRIS so a re-run skips the load. The renamed CSVs are written to a temp dir and `docker cp`'d into the container, so a normal user with Docker access is enough; no sudo.
+4. Compiles the `HolidayRush` classes into the `SC` namespace (which imports the IRIS BI pivots and dashboard), builds four cubes, turns on Analytics for `/csp/sc`, publishes `/holidayrush/api` (password login) and `/holidayrush/ui` (static page, no data in it), adds three items to SCO's running production, and registers three Business KPIs.
+5. Runs the checks below. Skip them with `SKIP_CHECKS=1 sh setup/setup.sh`.
+6. Runs the supplier alerts once at the default target, so the 6 supplier issues are there when you open the dashboard.
+
+Re-running is safe: a completed load is skipped, and a load that stopped halfway (some tables filled, no marker), or one made by an older version of the loader, makes the script list those tables and stop instead of loading on top. The whole load runs in one IRIS session holding a lock, so a second run started while a load is still going (even one whose script was killed) is refused without writing anything, and the install step (classes, cubes including SCO's own five on these tables, dashboard files, roles, web apps, production items) takes the same lock and writes nothing if it is held. On a demo instance, `RESET_DATA=1 sh setup/setup.sh` empties the 17 tables in one transaction and loads again; if anything goes wrong, the cleanest recovery is a fresh instance on an empty volume. Logins:
+
+| User | Password | Can |
+|---|---|---|
+| `sam` | `holiday` | read everything on `/holidayrush/api` and the dashboard; every write is a 403 |
+| `ops` | `holiday` | the above, plus run alerts, weather pulls and loads |
+| `superuser` | `SYS` | SCO's admin, for the Management Portal |
+
+`/holidayrush/api` requires the `HolidayRush_Access` resource, which only the two HolidayRush roles carry (the `nobody` account, password `holiday`, has neither and is refused at login), and grants nothing by itself: users holding `HolidayRush_Viewer` get `HolidayRush_Read` (SELECT on SC_Data and HolidayRush; read-write on the SC database, because SCO's KPI engine writes its result cache there and the dashboard tiles fail with `<PROTECT>` without it); `HolidayRush_Operator` also gets `HolidayRush_Write`, and every non-GET route checks for that resource. Change the passwords before putting this anywhere but your own machine.
+
+Port 52773 must be free; the official compose also names its gateway container `webgateway`, so remove an older SCO install first.
+
+## Verify
+
+The setup script ends with these. Each one recomputes the answer from the CSVs in plain Python (`lot_selection.py`, `supplier_kpi.py`, `humidity.py`, no IRIS) and compares:
+
+| Script | What it compares |
+|---|---|
+| `setup/check_api.py` | next lot for every item, on 22 as-of dates including the day-21/day-22 edge |
+| `setup/check_supplier.py` | supplier scorecard, 5 dates x 6 suppliers x 9 fields; lead times, 5 dates x 6 suppliers x 5 fields |
+| `setup/check_alerts.py` | 6 supplier issues open on 12-11, a second run only refreshes, a 58% target with no overdue trigger closes 3 |
+| `setup/check_humidity.py` | humidity episodes on 584 + 718 replayed hours, one open issue at a time, closing when dry |
+| `setup/kpis.py check` | the three SCO KPIs, per supplier and per feed |
+| `setup/check_overview.py` | every number on the dashboard except the live weather |
+| `setup/check_bi.py` | the IRIS BI dashboard through `/api/deepsee`: each pivot cell against the CSVs, a drillthrough on "late" returns the 93 orders themselves, and (run last) the issues widget lists the 6 supplier issues |
+| `setup/check_roles.py` | `sam` reads all 9 GET routes and gets 403 on all 4 write routes, `ops` can write, no login is 401, `sam` sees all three dashboard tiles and the same last weather pull as `superuser`, `sam` gets 403 from SCO's own data API |
+
+Pure-Python tests: `python3 -m unittest discover -s . -q` (82 tests).
+
+Not run by `setup.sh`, because it writes into SC_Data until it rolls back: `python3 setup/check_mixed_case.py --dataset .contest-data/dataset --container <sco container> --scratch-instance` adds a supplier, 7 POs, 6 shipments and 2 products whose ids are not all upper case (IRIS folds case in DISTINCT and GROUP BY), compares scorecard, lead times, p90 risk, lot plan and the lot card on 5 dates with the CSV reference, rolls back, and checks from a second session that none of the rows are left. The session writes its job id and start time to a file before it opens the transaction, and stops if it can't. If it times out, that job is terminated only while the pid still has the same start time and namespace, and (after one count of the rows a second session can still see) nothing is cleaned up or re-counted until a lock query that succeeded shows it gone with no locks. Two gaps remain: `StartTimeUTC` only has whole seconds, so a pid reused within the same second by another job in the same namespace looks the same; and the pid can still change hands between that check and `Terminate`, which takes only a pid. Use a scratch instance.
+
+## Where to look
+
+**Dashboard.** `http://localhost:52773/holidayrush/ui/dashboard.html`, sign in as `sam`. The three tiles on the left are read from SCO's own Business KPI engine (the call behind `/api/SC/scbi/v1/kpi/values`), the same numbers SCO's KPI list shows for the 12-11 snapshot. The page itself holds no data; it reads `GET /holidayrush/api/overview`, which needs the login.
+
+**IRIS BI dashboard.** `http://localhost:52773/csp/sc/_DeepSee.UserPortal.DashboardViewer.zen?DASHBOARD=HolidayRush/Warehouse%20LOC-WARE-001.dashboard`, sign in as `superuser`. Five pivots and one KPI, all defined in `src/HolidayRush/BI.cls` and imported when it compiles, so nothing is clicked together by hand: on-time rate by supplier, shipments by supplier and status, lots by shelf state, late sales orders by customer, replayed humidity hours by week, and the open HolidayRush issues. Every pivot has a listing, so a selected cell opens the rows behind it; `check_bi.py` drills "late" through the same engine and gets the 93 orders. To change a pivot, open it in the Analyzer (`HolidayRush/` folder). `sam` stays on the HTML page; the BI portal is the admin path.
+
+![IRIS BI dashboard](docs/bi-dashboard.png)
+
+The humidity-by-week pivot shows weather data by [Open-Meteo.com](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), every timestamp moved +364 days; [dataset/NOTICE.md](dataset/NOTICE.md) has the details.
+
+**Interoperability.** Management Portal, `http://localhost:52773/csp/sys/UtilHome.csp`, namespace `SC`, Interoperability > Configure > Production. SCO already runs `SC.Core.BP.SCDefaultProduction` there and a namespace runs one production at a time, so our three items are added to it, category `HolidayRush`:
+
+- `HolidayRush Weather Service`: wakes every 3600 s (and once on start), asks for a pull, and only asks for an alert run if the pull worked.
+- `HolidayRush NWS Weather`: calls api.weather.gov for the warehouse coordinates (grid CTP/109,38, station KCXY), stores observations and the hourly forecast, rebuilds the humidity cube.
+- `HolidayRush Humidity Alerts`: opens, refreshes or closes the warehouse's humidity issue.
+
+Each pull shows up in the Message Viewer as four messages. A failed pull is an error on both the operation and the service in the Event Log, and the open issue is left alone. If someone stops the production, a Task Manager job (`HolidayRush humidity feed`) takes over the hourly pull; while the service runs, it stands down.
+
+**Issues.** SCO's issue list (`GET /api/SC/scdata/v1/issues`, or the Workbench): supplier issues have `triggerObjectId` `HolidayRushSupplierOnTime`, humidity issues `HolidayRushHumidity`.
+
+**KPIs.** `GET /api/SC/scbi/v1/kpi/values/<name>`, add `?expandDimension=supplier` (or `feed`, `product`, ...) to split:
+
+| KPI | Cube | Value on 12-11 |
+|---|---|---|
+| `HolidayRushSupplierOnTime` | `HolidayRushSupplierDelivery` | 994 of 1,667 delivered loads on time (60%) |
+| `HolidayRushExpiringLots` | `HolidayRushInventory` | 62 of 119 in-stock lots expire within 21 days or already have (53%) |
+| `HolidayRushDampHours` | `HolidayRushHumidity` | depends on the weather; replay set: 93 of 1,776 hours |
+
+## Check the four tasks yourself
+
+After `setup.sh` prints `Ready`, from the repository directory. `sam` only reads; `ops` may run the alert jobs.
+
+```sh
+B=http://localhost:52773/holidayrush/api
+# 1. on-time rate per supplier, worst first, and the one issue per late supplier
+curl -s -u sam:holiday "$B/supplier/scorecard?asOf=2026-12-11" | python3 -c 'import json,sys; [print(r["supplier"], r["onTimePct"], r["overdueInTransit"]) for r in json.load(sys.stdin)["suppliers"]]'
+curl -s -u sam:holiday "$B/supplier/alerts" | python3 -c 'import json,sys; [print(i["uid"], i["description"]) for i in json.load(sys.stdin)["open"]]'
+# 2. next lot to ship for one item, and for every item
+curl -s -u sam:holiday "$B/lot/next?item=PART006&asOf=2026-12-11"; echo
+curl -s -u sam:holiday "$B/lot/plan?asOf=2026-12-11" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["shippable"], "of", d["items"], "items have a lot to ship")'
+# 3. humidity: load the replay weather, run the rule as of 2026-12-15 13:00 UTC, list the open issue
+curl -s -u ops:holiday -X POST -H "Content-Type: text/csv" --data-binary @dataset/humidity_LOC-WARE-001.csv "$B/humidity/readings"; echo
+curl -sf -u ops:holiday -X POST "$B/humidity/alerts?feed=replay&asOf=2026-12-15%2013:00:00" > /dev/null || echo "alert run failed"
+curl -s -u sam:holiday "$B/humidity/alerts?feed=replay" | python3 -c 'import json,sys; [print(i["uid"], i["description"]) for i in json.load(sys.stdin)["open"]]'
+# 4. what the dashboard shows
+curl -s -u sam:holiday "$B/overview" | python3 -c 'import json,sys; d=json.load(sys.stdin); [print(k["name"], k.get("raw"), "of", k.get("base"), k.get("error") or "") for k in d["kpis"]]; print("late sales orders", d["sales"]["lateOrders"], "POs at p90 risk", d["poRisk"]["count"])'
+```
+
+What you should see (from a run on 2026-12-05):
+
+1. Six suppliers from `SUP-0001 55.6 3` (on-time %, overdue loads in transit) to `SUP-0003 67 8`, and six open issues `HR-SUP-000n-20261211`, e.g. `North Pole Confections: 55.6% on time vs 80%, 3 overdue in transit, 9 POs at p90 risk, 119 POs hit`.
+2. `PART006` ships lot `ff7cdb7c-…` (250 Each, expires 2027-01-10, 30 days left); `16 of 16 items have a lot to ship`.
+3. `{"rows":1776,"new":0,...}` (`setup.sh` already loaded them; after `SKIP_CHECKS=1` it is `"new":1776`), then one issue: `Damp air 70%+ in drafty zone (10C): Fri 12-18 00:00 EST, 12 h, peak 100%. In 64 h.` and the soft-goods units on hand.
+4. On-time 994 of 1,667, expiring lots 62 of 119, the live damp readings (they change with the weather; before the first hourly NWS pull it prints `None of None no value for live`), 93 late sales orders, 57 POs at p90 risk.
+
+Then open `http://localhost:52773/holidayrush/ui/dashboard.html` and sign in as `sam` / `holiday`.
+
+## How it decides
+
+**On time (task 1).** A delivered load is on time when it arrives within 8 hours of `committedTimeOfArrival`, the same band SCO's own `SupplyShipmentCube` uses. SCO's cube times loads still in transit against the server clock; here everything is judged against an explicit as-of date (default 2026-12-11, `^HolidayRush("asOf")`), so a load past its promise and still on the road counts as overdue instead of drifting. A supplier under 80% or with any overdue load gets one issue, with severity from how far under target it is.
+
+**Next lot (task 2).** In stock, more than 21 calendar days between the as-of date and expiry, earliest expiry wins, ties broken by lot id so the answer doesn't change between calls. `GET /holidayrush/api/lot/plan` gives every item at once.
+
+**Humidity (task 3).** Pennsylvania winter air is above 85% outdoor relative humidity nearly every other day (32 spells in ten weeks of the replay set), too often to act on. The default rule takes the outdoor dew point and works out the humidity that air reaches once it drifts into a 10 C drafty area of the warehouse; 70% or more for 3 hours is an episode. Over the same ten weeks that is 6 episodes, the storm fronts. The issue says when it starts (local time), how long, the peak, how many hours ahead it was raised, and how many units of cookies, candy and snacks are on hand. `basis=outdoor` gives the plain outdoor rule if you want it.
+
+The replay set `dataset/humidity_LOC-WARE-001.csv` (1,776 hourly values for the warehouse coordinates from the [Open-Meteo](https://open-meteo.com/) historical weather API, its default `best_match` selection, Nov 20 2025 to Feb 1 2026, every timestamp moved +364 days so weekdays match the contest calendar; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), see [dataset/NOTICE.md](dataset/NOTICE.md)) lets you test the rule without waiting for weather. `dataset/build_humidity_replay.py` rebuilds it. Load it with `POST /holidayrush/api/humidity/readings` and run `POST /holidayrush/api/humidity/alerts?feed=replay&asOf=2026-12-15%2013:00:00`.
+
+**Dashboard (task 4).** Late sales orders are orders still Open or PartialShip whose committed ship date is before the as-of day: 93 on 12-11, $8,673 of order value (whole orders, including lines already shipped on part-shipped ones). Booked order value is sales order line value for orders placed up to that day ($361,968). Lots are counted by shelf state with the same 21-day rule as task 2.
+
+## API
+
+All under `/holidayrush/api`, basic auth, JSON. Dates are `YYYY-MM-DD`; humidity `asOf` is UTC `YYYY-MM-DD HH:MM:SS`. Bad parameters are a 400 with `{"error": ...}`.
+
+| Method and path | What |
+|---|---|
+| `GET /lot/next?item=&asOf=&location=` | next lot for one item, or why none |
+| `GET /lot/plan?asOf=&location=` | next lot for every item |
+| `GET /supplier/scorecard?asOf=` | per supplier: on-time %, last 14 days, days late, overdue in transit, POs and value affected |
+| `GET /supplier/leadtimes?asOf=` | per supplier: days from PO placed to received (count, mean, median, p90, max); computed by an Embedded Python method, `HolidayRush.LeadTime` |
+| `GET /supplier/porisk?asOf=` | open POs (nothing received yet) where placed date + that supplier's historical p90 lead time lands after the promise: tail risk worth a call, not a forecast. Not-yet-due ones first; every open PO already past its promise is listed after them as `alreadyLate`, whatever the p90 said (promise = the shipment's committed arrival once on the road, else the PO's requested date; needs 5+ receipts). Each row carries n and the reason. Embedded Python, `HolidayRush.LeadTime.AtRiskJSON` |
+| `POST /supplier/alerts?asOf=&threshold=&overdueMin=&riskMin=` / `GET /supplier/alerts` | run / list supplier issues; a supplier also gets one when `riskMin` (default 1) of its not-yet-due POs are at p90 risk, or when a PO is past its promise with no truck on the road. An issue raised by p90 risk alone closes only after two clean runs in a row. Only the snapshot date writes issues; any other `asOf` is a dry run that reports what it would do |
+| `POST /humidity/fetch?location=` | pull NWS now (the production does this hourly) |
+| `POST /humidity/readings` (CSV body) / `GET /humidity/readings?feed=&from=&to=` | load / read readings |
+| `POST /humidity/alerts?asOf=&feed=&basis=&limit=&minHours=&horizon=&zoneC=` / `GET /humidity/alerts?feed=` | run / list humidity issues |
+| `GET /overview` | everything the dashboard shows, on the 2026-12-11 snapshot (another `asOf` is a 400, so KPI tiles and detail never mix dates) |
+
+## Layout
+
+- `src/HolidayRush/`: ObjectScript classes (REST, cubes, alert logic, `Interop/` production items, `BI.cls` with the IRIS BI pivots and dashboard)
+- `web/dashboard.html`: the dashboard, plain HTML and one fetch, no build step
+- `setup/`: install, data loader, checks, KPI definitions (`setup/kpis/*.json`), [NOTES.md](setup/NOTES.md) with what broke on a clean machine
+- `*.py` at the root: the CSV-only reference rules the checks compare against, with unit tests
+- `dataset/`: the humidity replay set and its build script
+
+## Bonus Table
+
+| Bonus | Points | Where |
+|---|---|---|
+| Embedded Python | 3 | [`src/HolidayRush/LeadTime.cls`](src/HolidayRush/LeadTime.cls): `BySupplierJSON` is a `[Language = python]` method that computes supplier lead times from purchase orders and shipment receipts. Try it: `curl -u sam:holiday "http://localhost:52773/holidayrush/api/supplier/leadtimes?asOf=2026-12-11"` (6 suppliers, 1,667 receipts, p90 8-9 days). `AtRiskJSON` uses those p90s to flag open POs whose p90 benchmark is past the promise (57 not yet due on 12-11), which feeds the supplier issues and the dashboard. `setup/check_supplier.py` compares both with a CSV-only reference on 5 dates. |
+| Build Your Own Dataset | 3 | [`dataset/humidity_LOC-WARE-001.csv`](dataset/humidity_LOC-WARE-001.csv): 1,776 hourly humidity, dew point and temperature readings for the warehouse coordinates, shifted onto the contest calendar, rebuilt by `dataset/build_humidity_replay.py` (Open-Meteo, CC BY 4.0, see [dataset/NOTICE.md](dataset/NOTICE.md)). `setup.sh` loads it in its checks (with `SKIP_CHECKS=1`, load it with the first command of step 3 in *Check the four tasks yourself*) and the humidity rule runs on it: step 3 of *Check the four tasks yourself* opens the 12-18 humidity alert from it, and the BI weekly humidity chart is built from it. |
+| Docker Container Usage | 2 | `sh setup/setup.sh` starts SCO from the official [Community Edition compose](https://github.com/intersystems-community/sco-community-setup-example) with [`setup/compose.local.yml`](setup/compose.local.yml) layered on top, installs this app into it, and checks it; *Check the four tasks yourself* has the commands for each warehouse task. |
+
+Lead time here is order-to-receipt: one sample per purchase order per shipment that carried it, from the PO's placed date to the shipment's arrival, counting arrivals on or before `asOf`. A PO split over two shipments gives two samples; one shipment carrying several lines of the same PO gives one.
+
+## Known limits
+
+- One warehouse: the contest data has one (`LOC-WARE-001`). Location is a parameter everywhere, but only this one is tested.
+- The live weather feed only covers US locations (api.weather.gov).
+- The snapshot date is fixed at 2026-12-11 for the business numbers; the weather is live. Set `^HolidayRush("asOf")` in `SC` and rebuild the cubes to move it.
+- An SCO upgrade that rewrites its production class drops our three items; re-run `sh setup/install_api.sh "$(docker compose -f .sco-ce/docker-compose.yml -f setup/compose.local.yml ps -q sco)"`. If the container was recreated, run `sh setup/setup.sh` instead (it also makes the web dir). Run one `setup.sh` per instance at a time: the KPI registration at its end is outside the install lock.
+
+Code: MIT, see [LICENSE](LICENSE). The weather replay CSV is Open-Meteo data under CC BY 4.0, shifted in time; [dataset/NOTICE.md](dataset/NOTICE.md) has the attribution and what was changed.

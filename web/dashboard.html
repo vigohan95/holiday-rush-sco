@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Holiday Rush warehouse</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font:14px/1.4 system-ui,Segoe UI,Arial,sans-serif;margin:0;background:#f4f5f7;color:#1d2330}
+header{display:flex;justify-content:space-between;align-items:baseline;padding:12px 20px;background:#1d2330;color:#fff}
+header h1{font-size:18px;margin:0}header span{opacity:.8}
+main{display:grid;grid-template-columns:repeat(12,1fr);gap:12px;padding:12px 20px}
+.card{background:#fff;border-radius:6px;padding:12px 14px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.kpi{grid-column:span 3}.kpi .v{font-size:32px;font-weight:600}.kpi .l{color:#555}.kpi .d{color:#777;font-size:12px}
+.ok{border-top:4px solid #2e8540}.watch{border-top:4px solid #d9a400}.warn{border-top:4px solid #c62828}
+.w6{grid-column:span 6}.w4{grid-column:span 4}.w8{grid-column:span 8}.w12{grid-column:span 12}
+h2{font-size:14px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.04em;color:#555}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:3px 6px;border-bottom:1px solid #eee;vertical-align:top}
+th{font-weight:600;color:#555}td.n,th.n{text-align:right}.bar{background:#4a6fa5;height:10px;border-radius:2px}
+.sev{display:inline-block;min-width:18px;text-align:center;border-radius:3px;color:#fff;background:#888}.s2{background:#c62828}.s3{background:#e07b00}
+.muted{color:#777}.err{color:#c62828}
+@media(max-width:900px){.kpi,.w4,.w6,.w8{grid-column:span 12}}
+</style></head><body>
+<header><h1>Holiday Rush &middot; <span id="wh"></span></h1><span id="asof"></span></header>
+<main id="m"><div class="card w12">Loading&hellip;</div></main>
+<form id="login" class="card" hidden style="max-width:320px;margin:40px auto">
+<h2>Sign in</h2><p class="muted">Read-only demo account: sam / holiday (see the README).</p>
+<p><input id="u" placeholder="user" value="sam" autocomplete="username"></p>
+<p><input id="p" type="password" placeholder="password" autocomplete="current-password"></p>
+<p><button>Show dashboard</button> <span id="lerr" class="err"></span></p></form>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const money=v=>'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:0}),num=v=>Number(v).toLocaleString('en-US');
+const pct=k=>k.base?Math.round(1000*k.raw/k.base)/10:null;
+function band(k){const v=pct(k);if(v==null)return'';const lo=k.worse==='low';
+ if(lo?v<k.warning:v>=k.warning)return'warn';if(lo?v<k.watching:v>=k.watching)return'watch';return'ok'}
+// the live damp KPI counts observed and forecast readings, not distinct hours
+const UNIT={HolidayRushDampHours:' readings'};
+function kpi(k,extra){return `<div class="card kpi ${band(k)}"><div class="l">${esc(k.label||k.name)}</div>
+ <div class="v">${k.error||pct(k)==null?'<span class="err">&ndash;</span>':pct(k)+'%'}</div>
+ <div class="d">${k.error?esc(k.error):num(k.raw)+' of '+num(k.base)+(UNIT[k.name]||'')+(k.member?' &middot; '+esc(k.member)+' feed':'')+' &middot; SCO KPI '+esc(k.name)}</div>${extra||''}</div>`}
+// The page is static and holds no data; the numbers come from the password-protected API.
+const API='/holidayrush/api/overview';
+$('#login').onsubmit=e=>{e.preventDefault();sessionStorage.hrAuth='Basic '+btoa($('#u').value+':'+$('#p').value);load()};
+async function load(){
+ const auth=sessionStorage.hrAuth;
+ const r=auth?await fetch(API+location.search,{headers:{Authorization:auth}}):{status:401};
+ $('#login').hidden=r.status!==401;
+ if(r.status===401){if(auth)$('#lerr').textContent='wrong user or password';delete sessionStorage.hrAuth;$('#m').innerHTML='';return}
+ if(!r.ok){$('#m').innerHTML=`<div class="card w12 err">overview returned ${r.status}</div>`;return}
+ const d=await r.json(),s=d.sales,l=d.lots,w=d.weather;
+ $('#wh').textContent=d.warehouse;$('#asof').textContent='as of '+d.asOf+' \u00b7 page built '+d.generatedUtc+' UTC';
+ const maxRev=Math.max(...s.byProduct.map(p=>p.revenue),1);
+ const lp=w.lastPull,pull=lp?`${esc(lp.atUtc)} UTC &middot; ${lp.ok?'<b>ok</b>':'<span class="err">failed</span>'}`
+  +(lp.ok?` &middot; station ${esc(lp.station)} grid ${esc(lp.grid)} &middot; ${lp.observed} observed, ${lp.forecast} forecast hours, ${lp.new} new`:' &middot; '+esc(lp.error)):'<span class="err">no pull recorded yet</span>';
+ $('#m').innerHTML=
+  kpi(d.kpis[0])+kpi(d.kpis[1])+kpi(d.kpis[2])+
+  `<div class="card kpi ${s.lateOrders?'warn':'ok'}"><div class="l">Sales orders past their ship date</div><div class="v">${s.lateOrders}</div>
+   <div class="d">${money(s.lateValue)} order value &middot; booked to date ${money(s.revenue)}</div></div>`+
+  `<div class="card w8"><h2>Open issues (${d.issues.length})</h2><table><tr><th>Sev</th><th>KPI</th><th>On</th><th>What</th></tr>`+
+   (d.issues.map(i=>`<tr><td><span class="sev s${i.severity}">${i.severity}</span></td><td>${esc(i.kpi.replace('HolidayRush',''))}</td><td>${esc(i.on)}</td><td>${esc(i.description)}</td></tr>`).join('')||'<tr><td colspan=4 class="muted">none open</td></tr>')+`</table></div>`+
+  `<div class="card w4"><h2>Weather feed (production)</h2><div>Last NWS pull: ${pull}</div>
+   ${lp&&!lp.ok&&w.lastGoodPull?`<div>Last good pull: ${esc(w.lastGoodPull.atUtc)} UTC</div>`:''}
+   <div>Latest observation stored: ${esc(w.lastObservedUtc)||'&ndash;'} UTC</div>
+   <div class="muted">${esc(w.production)} ${w.productionRunning?'running':'<span class="err">stopped</span>'}; HolidayRush Weather Service ${w.serviceRunning?'enabled, hourly':'not running (fallback task pulls instead)'}</div></div>`+
+  `<div class="card w4"><h2>Next lot to ship</h2><div><b>${l.itemsShippable}</b> of ${l.items} items have a lot with more than 21 days left.</div>
+   <table><tr><th>Lots</th><th class="n">lots</th><th class="n">units</th></tr>
+   ${['Shippable','Within21Days','Expired','OutOfStock'].map(k=>`<tr><td>${k}</td><td class="n">${l.lots[k]}</td><td class="n">${num(l.units[k])}</td></tr>`).join('')}</table>
+   <div class="muted">Nothing to ship: ${l.itemsBlocked.map(b=>esc(b.item)+' ('+esc(b.reason)+')').join(', ')||'none'}</div></div>`+
+  `<div class="card w4"><h2>Suppliers, on time</h2><table><tr><th>Supplier</th><th class="n">on time</th><th class="n">overdue loads in transit</th></tr>
+   ${d.suppliers.map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${x.onTimePct}%</td><td class="n">${x.overdueInTransit}</td></tr>`).join('')}</table></div>`+
+  `<div class="card w4"><h2>Booked order value by product</h2><table>${s.byProduct.slice(0,8).map(p=>`<tr><td>${esc(p.name||p.item)}</td><td class="n">${money(p.revenue)}</td><td style="width:35%"><div class="bar" style="width:${(100*p.revenue/maxRev).toFixed(0)}%"></div></td></tr>`).join('')}</table></div>`+
+  `<div class="card w12"><h2>${d.poRisk.count} POs at p90 risk &middot; ${money(d.poRisk.value)} total PO value</h2>
+   <div class="muted">No receipts as of ${esc(d.asOf)} &middot; Due today or later &middot; Showing the ${d.poRisk.worst.length} largest gaps. Gap = placed date + that supplier's historical p90 lead time, minus the promise: tail risk worth a call, not a forecast.</div>
+   <table><tr><th>PO</th><th>Supplier</th><th>Promised</th><th class="n">p90 days</th><th class="n">n</th><th class="n">gap, days</th><th>Why</th></tr>
+   ${d.poRisk.worst.map(r=>`<tr><td>${esc(r.po.slice(0,8))}</td><td>${esc(r.supplier)}</td><td>${esc(r.promised)} <span class="muted">${esc(r.promiseFrom)}</span></td><td class="n">${r.p90Days}</td><td class="n">${r.n}</td><td class="n">${r.daysOver}</td><td>${esc(r.reason)}</td></tr>`).join('')||'<tr><td colspan=7 class="muted">none</td></tr>'}</table></div>`+
+  `<div class="card w12"><h2>Orders past ship date (oldest ${s.late.length} of ${s.lateOrders})</h2><table><tr><th>Order</th><th>Customer</th><th>Status</th><th>Ship by</th><th class="n">days late</th><th class="n">value</th></tr>
+   ${s.late.map(o=>`<tr><td>${esc(o.order)}</td><td>${esc(o.customer)}</td><td>${esc(o.status)}</td><td>${esc(o.shipBy)}</td><td class="n">${o.daysLate}</td><td class="n">${money(o.value)}</td></tr>`).join('')}</table></div>`;
+}
+load();setInterval(()=>sessionStorage.hrAuth&&load(),300000);
+</script></body></html>

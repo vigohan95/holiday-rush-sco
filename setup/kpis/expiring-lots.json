@@ -1,0 +1,23 @@
+{
+  "name": "HolidayRushExpiringLots",
+  "label": "In-stock lots blocked by the 21-day rule",
+  "description": "Share of in-stock lots that expire within 21 days of the snapshot or already have, so they can't ship",
+  "type": "DeepSee",
+  "status": "Active",
+  "baseObject": "ProductInventory",
+  "issueKpi": false,
+  "watchingThreshold": 20,
+  "warningThreshold": 35,
+  "deepseeKpiSpec": {
+    "namespace": "SC",
+    "cube": "HolidayRushInventory",
+    "valueType": "percentage",
+    "baseConditions": ["{[Shelf].[H1].[Shelf].&[Shippable],[Shelf].[H1].[Shelf].&[Within21Days],[Shelf].[H1].[Shelf].&[Expired]}"],
+    "kpiConditions": ["{[Shelf].[H1].[Shelf].&[Within21Days],[Shelf].[H1].[Shelf].&[Expired]}"],
+    "kpiDimensions": [
+      {"name": "product", "label": "Product", "cubeDimension": "[Product].[H1].[Product]"},
+      {"name": "location", "label": "Location", "cubeDimension": "[Location].[H1].[Location]"},
+      {"name": "expiresMonth", "label": "Expiry month", "cubeDimension": "[Expires].[H1].[Month]"}
+    ]
+  }
+}

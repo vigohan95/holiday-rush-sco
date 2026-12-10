@@ -1,0 +1,8 @@
+# Layered over the official compose: keep the web port on this machine only and don't
+# publish the superserver port at all (the gateway reaches IRIS on the compose network).
+services:
+  sco:
+    ports: !reset []
+  webgateway:
+    ports: !override
+      - "127.0.0.1:52773:80"

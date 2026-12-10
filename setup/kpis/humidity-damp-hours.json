@@ -1,0 +1,24 @@
+{
+  "name": "HolidayRushDampHours",
+  "label": "Damp readings in the drafty zone",
+  "description": "Share of hourly readings (live: observed and forecast, so one hour can count twice; replay: one per hour) where outdoor air carried into the 10 C zone is at 70% RH or more",
+  "type": "DeepSee",
+  "status": "Active",
+  "baseObject": "HumidityReading",
+  "issueKpi": false,
+  "watchingThreshold": 10,
+  "warningThreshold": 20,
+  "deepseeKpiSpec": {
+    "namespace": "SC",
+    "cube": "HolidayRushHumidity",
+    "valueType": "percentage",
+    "baseConditions": ["{[Band].[H1].[Band].&[Damp],[Band].[H1].[Band].&[Dry]}"],
+    "kpiConditions": ["[Band].[H1].[Band].&[Damp]"],
+    "kpiDimensions": [
+      {"name": "feed", "label": "Feed (live / replay)", "cubeDimension": "[Feed].[H1].[Feed]"},
+      {"name": "kind", "label": "Observed / forecast", "cubeDimension": "[Kind].[H1].[Kind]"},
+      {"name": "week", "label": "Week", "cubeDimension": "[Observed].[H1].[Week]"},
+      {"name": "day", "label": "Day", "cubeDimension": "[Observed].[H1].[Day]"}
+    ]
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "HolidayRushSupplierOnTime",
+  "label": "Supplier on-time delivery (as of snapshot)",
+  "description": "Delivered loads that arrived within 8 h of the committed time, judged as of the snapshot date",
+  "type": "DeepSee",
+  "status": "Active",
+  "baseObject": "SupplyShipment",
+  "issueKpi": false,
+  "watchingThreshold": 85,
+  "warningThreshold": 80,
+  "deepseeKpiSpec": {
+    "namespace": "SC",
+    "cube": "HolidayRushSupplierDelivery",
+    "valueType": "percentage",
+    "baseConditions": ["{[DeliveryStatus].[H1].[Status].&[OnTime],[DeliveryStatus].[H1].[Status].&[Late]}"],
+    "kpiConditions": ["[DeliveryStatus].[H1].[Status].&[OnTime]"],
+    "kpiDimensions": [
+      {"name": "supplier", "label": "Supplier", "cubeDimension": "[Supplier].[H1].[Supplier]"},
+      {"name": "supplierType", "label": "Supplier type", "cubeDimension": "[Supplier].[H1].[Type]"},
+      {"name": "carrier", "label": "Carrier", "cubeDimension": "[Carrier].[H1].[Carrier]"},
+      {"name": "week", "label": "Promised week", "cubeDimension": "[Promised].[H1].[Week]"}
+    ]
+  }
+}
