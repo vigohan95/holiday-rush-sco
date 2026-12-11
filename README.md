@@ -7,6 +7,8 @@
 3. Humidity alerts: an Interoperability business service pulls the US National Weather Service every hour and opens one SCO issue per warehouse when damp air is coming, hours before it arrives.
 4. Dashboard: `http://localhost:52773/holidayrush/ui/dashboard.html`, one screen with three SCO Business KPIs, late sales orders, booked order value by product, the open HolidayRush issues, and the time of the last weather pull. An IRIS BI dashboard in the User Portal, installed with the code, shows the same 12-11 business snapshot. Its weekly humidity chart is built from the replayed readings, not the live pull, so those numbers differ from the tile; its open-issues table does include the live humidity issue when there is one. Each pivot supports drill-through to its shipments, lots, orders or readings.
 
+On top of the four: `GET /holidayrush/api/sales/late` gives each of the 93 late sales orders a verdict and a one-line reason: ship today, ship with another carrier, split, wait for parts, or nothing to pack because it is already on a truck. The dashboard lists them.
+
 Install: `sh setup/setup.sh` (Docker, git, python3, curl). The setup script checks the dashboard's business numbers against the contest CSVs (the live weather is reported, not checked).
 
 ![Dashboard](docs/dashboard.png)
@@ -46,7 +48,7 @@ Port 52773 must be free; the official compose also names its gateway container `
 
 ## Verify
 
-The setup script ends with these. Each one recomputes the answer from the CSVs in plain Python (`lot_selection.py`, `supplier_kpi.py`, `humidity.py`, no IRIS) and compares:
+The setup script ends with these. Each one recomputes the answer from the CSVs in plain Python (`lot_selection.py`, `supplier_kpi.py`, `humidity.py`, `late_orders.py`, no IRIS) and compares:
 
 | Script | What it compares |
 |---|---|
@@ -56,10 +58,11 @@ The setup script ends with these. Each one recomputes the answer from the CSVs i
 | `setup/check_humidity.py` | humidity episodes on 584 + 718 replayed hours, one open issue at a time, closing when dry |
 | `setup/kpis.py check` | the three SCO KPIs, per supplier and per feed |
 | `setup/check_overview.py` | every number on the dashboard except the live weather |
+| `setup/check_late_orders.py` | the verdict, reason, lots to pull, shortages and carrier history of every late order, on 3 as-of dates (42, 93 and 212 orders) |
 | `setup/check_bi.py` | the IRIS BI dashboard through `/api/deepsee`: each pivot cell against the CSVs, a drillthrough on "late" returns the 93 orders themselves, and (run last) the issues widget lists the 6 supplier issues |
-| `setup/check_roles.py` | `sam` reads all 9 GET routes and gets 403 on all 4 write routes, `ops` can write, no login is 401, `sam` sees all three dashboard tiles and the same last weather pull as `superuser`, `sam` gets 403 from SCO's own data API |
+| `setup/check_roles.py` | `sam` reads all 10 GET routes and gets 403 on all 4 write routes, `ops` can write, no login is 401, `sam` sees all three dashboard tiles and the same last weather pull as `superuser`, `sam` gets 403 from SCO's own data API |
 
-Pure-Python tests: `python3 -m unittest discover -s . -q` (82 tests).
+Pure-Python tests: `python3 -m unittest discover -s . -q` (103 tests). `test_late_orders.py` runs the Embedded Python inside `src/HolidayRush/LateOrders.cls` itself, with the SQL stubbed, next to the CSV reference.
 
 Not run by `setup.sh`, because it writes into SC_Data until it rolls back: `python3 setup/check_mixed_case.py --dataset .contest-data/dataset --container <sco container> --scratch-instance` adds a supplier, 7 POs, 6 shipments and 2 products whose ids are not all upper case (IRIS folds case in DISTINCT and GROUP BY), compares scorecard, lead times, p90 risk, lot plan and the lot card on 5 dates with the CSV reference, rolls back, and checks from a second session that none of the rows are left. The session writes its job id and start time to a file before it opens the transaction, and stops if it can't. If it times out, that job is terminated only while the pid still has the same start time and namespace, and (after one count of the rows a second session can still see) nothing is cleaned up or re-counted until a lock query that succeeded shows it gone with no locks. Two gaps remain: `StartTimeUTC` only has whole seconds, so a pid reused within the same second by another job in the same namespace looks the same; and the pid can still change hands between that check and `Terminate`, which takes only a pid. Use a scratch instance.
 
@@ -109,6 +112,8 @@ curl -sf -u ops:holiday -X POST "$B/humidity/alerts?feed=replay&asOf=2026-12-15%
 curl -s -u sam:holiday "$B/humidity/alerts?feed=replay" | python3 -c 'import json,sys; [print(i["uid"], i["description"]) for i in json.load(sys.stdin)["open"]]'
 # 4. what the dashboard shows
 curl -s -u sam:holiday "$B/overview" | python3 -c 'import json,sys; d=json.load(sys.stdin); [print(k["name"], k.get("raw"), "of", k.get("base"), k.get("error") or "") for k in d["kpis"]]; print("late sales orders", d["sales"]["lateOrders"], "POs at p90 risk", d["poRisk"]["count"])'
+# 5. what to do with each late order
+curl -s -u sam:holiday "$B/sales/late?asOf=2026-12-11" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["counts"]); [print(o["order"][:8], o["verdict"], o["reason"]) for o in d["orders"] if o["verdict"] != "ship"]'
 ```
 
 What you should see (from a run on 2026-12-05):
@@ -117,6 +122,7 @@ What you should see (from a run on 2026-12-05):
 2. `PART006` ships lot `ff7cdb7c-…` (250 Each, expires 2027-01-10, 30 days left); `16 of 16 items have a lot to ship`.
 3. `{"rows":1776,"new":0,...}` (`setup.sh` already loaded them; after `SKIP_CHECKS=1` it is `"new":1776`), then one issue: `Damp air 70%+ in drafty zone (10C): Fri 12-18 00:00 EST, 12 h, peak 100%. In 64 h.` and the soft-goods units on hand.
 4. On-time 994 of 1,667, expiring lots 62 of 119, the live damp readings (they change with the weather; before the first hourly NWS pull it prints `None of None no value for live`), 93 late sales orders, 57 POs at p90 risk.
+5. `{'ship': 82, 'reroute': 0, 'split': 0, 'wait': 0, 'inTransit': 11}`, then the 11 that are not plain packing, e.g. `425dc658 inTransit Nothing left to pack: every line is on 6cf58f32 (CAR002, ETA 2026-12-04). Chase CAR002: 7d past ETA.` With `asOf=2026-12-20` (a what-if past the snapshot) 41 orders split and 27 wait, each naming the part and the next inbound load.
 
 Then open `http://localhost:52773/holidayrush/ui/dashboard.html` and sign in as `sam` / `holiday`.
 
@@ -131,6 +137,10 @@ Then open `http://localhost:52773/holidayrush/ui/dashboard.html` and sign in as 
 The replay set `dataset/humidity_LOC-WARE-001.csv` (1,776 hourly values for the warehouse coordinates from the [Open-Meteo](https://open-meteo.com/) historical weather API, its default `best_match` selection, Nov 20 2025 to Feb 1 2026, every timestamp moved +364 days so weekdays match the contest calendar; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), see [dataset/NOTICE.md](dataset/NOTICE.md)) lets you test the rule without waiting for weather. `dataset/build_humidity_replay.py` rebuilds it. Load it with `POST /holidayrush/api/humidity/readings` and run `POST /holidayrush/api/humidity/alerts?feed=replay&asOf=2026-12-15%2013:00:00`.
 
 **Dashboard (task 4).** Late sales orders are orders still Open or PartialShip whose committed ship date is before the as-of day: 93 on 12-11, $8,673 of order value (whole orders, including lines already shipped on part-shipped ones). Booked order value is sales order line value for orders placed up to that day ($361,968). Lots are counted by shelf state with the same 21-day rule as task 2.
+
+**Late orders.** The same 93 orders, one verdict each. Units already on a sales shipment come off first: 77 of the 173 lines on these orders have left the building. What is left goes through `SC_Data.BOM` and is filled from shippable lots, earliest expiry first, oldest order first, so two orders never count the same units, and every packed line lists the lots to pull. The order is first in, first out: an earlier order's packable lines take their units before the next order is looked at, so a later order can `wait` on stock an earlier `split` just used. On 12-11 that leaves 11 orders with nothing to pack (their goods are on a truck, 4 of those trucks past their ETA) and 82 that can all be packed today. Checked on gross ordered quantities instead, the scarcest part, `PART001` (70 shippable units), runs out and 15 of those 82 come out as `split` or `wait`. When stock really is short the order is `split` (pack the lines that can be filled) or `wait`, with the part, how many units sit on the shelf expired or inside the 21-day window, and the next inbound load with its ETA and days overdue.
+
+The carrier call uses delivered sales shipments on the order's own lane: how many of each carrier's loads arrived within the days left to the committed delivery date. An order becomes `reroute` only when the carrier that took its first part is behind the best one by a two-proportion z of 2.5 or more; every tight order is another comparison, and at 1.96 one pair of equal carriers in twenty would look different. The three carriers in this dataset are close, so on 12-11 no order is rerouted: the widest gap is a same-day promise to `LOC-CUST-1` (CAR003 31 of 114 same-day, CAR001 23 of 137, z = 2.0), and it and 27 others have a tight window and get the history, not a switch. Only delivered loads count as history, so a slow load still on the road is not in it yet and on-time rates lean high; those trucks show up under `inTransit` with their days past ETA. A promise already missed (10 orders) says so. The method is Embedded Python (`HolidayRush.LateOrders`).
 
 ## API
 
@@ -147,6 +157,7 @@ All under `/holidayrush/api`, basic auth, JSON. Dates are `YYYY-MM-DD`; humidity
 | `POST /humidity/fetch?location=` | pull NWS now (the production does this hourly) |
 | `POST /humidity/readings` (CSV body) / `GET /humidity/readings?feed=&from=&to=` | load / read readings |
 | `POST /humidity/alerts?asOf=&feed=&basis=&limit=&minHours=&horizon=&zoneC=` / `GET /humidity/alerts?feed=` | run / list humidity issues |
+| `GET /sales/late?asOf=` | every late sales order (default 2026-12-11; another date is a what-if, the dashboard always asks for the overview's date): `verdict` (`ship`, `reroute`, `split`, `wait`, `inTransit`), `reason`, per line what is left to pack with the lots to pull or the parts it is short of, earlier shipments, carrier history on the lane |
 | `GET /overview` | everything the dashboard shows, on the 2026-12-11 snapshot (another `asOf` is a 400, so KPI tiles and detail never mix dates) |
 
 ## Layout

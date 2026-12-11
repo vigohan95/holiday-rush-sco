@@ -27,6 +27,7 @@ XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
 <Route Url="/humidity/fetch" Method="POST" Call="HumidityFetch"/>
 <Route Url="/humidity/alerts" Method="POST" Call="HumidityAlertRun"/>
 <Route Url="/humidity/alerts" Method="GET" Call="HumidityAlertList"/>
+<Route Url="/sales/late" Method="GET" Call="SalesLate"/>
 <Route Url="/overview" Method="GET" Call="Overview"/>
 </Routes>
 }
@@ -91,6 +92,15 @@ ClassMethod SupplierPoRisk() As %Status
     write {"asOf": (asOf), "rule": "orderPlacedDate + supplier p90 lead time > promised arrival", "minReceipts": 5,
            "note": ($select(asOf ] snap: "after the "_snap_" data snapshot: a what-if, nothing past it is known", 1: "")),
            "pos": (##class(HolidayRush.LeadTime).AtRisk(asOf))}.%ToJSON()
+    quit $$$OK
+}
+
+/// GET /sales/late?asOf=2026-12-11 -> every late sales order with a verdict (ship, reroute, split, wait, inTransit) and why.
+ClassMethod SalesLate() As %Status
+{
+    set asOf = $select($get(%request.Data("asOf",1)) = "": ##class(HolidayRush.SupplierKpi).DefaultAsOf(), 1: ..AsOf())
+    if asOf = "" quit ..Fail(400, "asOf must be YYYY-MM-DD")
+    write ##class(HolidayRush.LateOrders).DecideJSON(asOf, ##class(HolidayRush.Overview).#WAREHOUSE)
     quit $$$OK
 }
 

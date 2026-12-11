@@ -37,6 +37,8 @@ function kpi(k,extra){return `<div class="card kpi ${band(k)}"><div class="l">${
  <div class="d">${k.error?esc(k.error):num(k.raw)+' of '+num(k.base)+(UNIT[k.name]||'')+(k.member?' &middot; '+esc(k.member)+' feed':'')+' &middot; SCO KPI '+esc(k.name)}</div>${extra||''}</div>`}
 // The page is static and holds no data; the numbers come from the password-protected API.
 const API='/holidayrush/api/overview';
+// attention order for the late-order card: a switch or a shortage before a truck to chase before plain packing
+const DO=[['reroute','ship with another carrier'],['split','split'],['wait','wait for parts'],['inTransit','already on a truck'],['ship','ship today']];
 $('#login').onsubmit=e=>{e.preventDefault();sessionStorage.hrAuth='Basic '+btoa($('#u').value+':'+$('#p').value);load()};
 async function load(){
  const auth=sessionStorage.hrAuth;
@@ -45,6 +47,8 @@ async function load(){
  if(r.status===401){if(auth)$('#lerr').textContent='wrong user or password';delete sessionStorage.hrAuth;$('#m').innerHTML='';return}
  if(!r.ok){$('#m').innerHTML=`<div class="card w12 err">overview returned ${r.status}</div>`;return}
  const d=await r.json(),s=d.sales,l=d.lots,w=d.weather;
+ // one verdict per late order, on the overview's own date; the overview stays usable if this call fails
+ const lr=await fetch('/holidayrush/api/sales/late?asOf='+encodeURIComponent(d.asOf),{headers:{Authorization:auth}}),lo=lr.ok?await lr.json():null;
  $('#wh').textContent=d.warehouse;$('#asof').textContent='as of '+d.asOf+' \u00b7 page built '+d.generatedUtc+' UTC';
  const maxRev=Math.max(...s.byProduct.map(p=>p.revenue),1);
  const lp=w.lastPull,pull=lp?`${esc(lp.atUtc)} UTC &middot; ${lp.ok?'<b>ok</b>':'<span class="err">failed</span>'}`
@@ -70,8 +74,14 @@ async function load(){
    <div class="muted">No receipts as of ${esc(d.asOf)} &middot; Due today or later &middot; Showing the ${d.poRisk.worst.length} largest gaps. Gap = placed date + that supplier's historical p90 lead time, minus the promise: tail risk worth a call, not a forecast.</div>
    <table><tr><th>PO</th><th>Supplier</th><th>Promised</th><th class="n">p90 days</th><th class="n">n</th><th class="n">gap, days</th><th>Why</th></tr>
    ${d.poRisk.worst.map(r=>`<tr><td>${esc(r.po.slice(0,8))}</td><td>${esc(r.supplier)}</td><td>${esc(r.promised)} <span class="muted">${esc(r.promiseFrom)}</span></td><td class="n">${r.p90Days}</td><td class="n">${r.n}</td><td class="n">${r.daysOver}</td><td>${esc(r.reason)}</td></tr>`).join('')||'<tr><td colspan=7 class="muted">none</td></tr>'}</table></div>`+
-  `<div class="card w12"><h2>Orders past ship date (oldest ${s.late.length} of ${s.lateOrders})</h2><table><tr><th>Order</th><th>Customer</th><th>Status</th><th>Ship by</th><th class="n">days late</th><th class="n">value</th></tr>
-   ${s.late.map(o=>`<tr><td>${esc(o.order)}</td><td>${esc(o.customer)}</td><td>${esc(o.status)}</td><td>${esc(o.shipBy)}</td><td class="n">${o.daysLate}</td><td class="n">${money(o.value)}</td></tr>`).join('')}</table></div>`;
+  (lo?`<div class="card w12"><h2>${lo.lateOrders} late orders: what to do today</h2>
+   <div>${DO.map(([k,t])=>`<b>${lo.counts[k]}</b> ${t}`).join(' &middot; ')}</div>
+   <div class="muted">Units already on a truck are taken off, the rest is filled through the bill of materials from shippable lots, oldest order first. The ones that need more than packing come first; all ${lo.lateOrders} are at /holidayrush/api/sales/late.</div>
+   <table><tr><th>Order</th><th>Customer</th><th>Ship by</th><th class="n">days late</th><th class="n">value</th><th>Do</th><th>Why</th></tr>
+   ${lo.orders.map((o,i)=>[DO.findIndex(([k])=>k===o.verdict)+(o.verdict==='inTransit'&&!o.shipments.some(t=>t.overdueDays)?1:0),i,o]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,8)
+     .map(([,,o])=>`<tr><td>${esc(o.order.slice(0,8))}</td><td>${esc(o.customer)}</td><td style="white-space:nowrap">${esc(o.shipBy)}</td><td class="n">${o.daysLate}</td><td class="n">${money(o.value)}</td><td><b>${esc(o.verdict)}</b></td><td>${esc(o.reason)}</td></tr>`).join('')}</table></div>`
+  :`<div class="card w12"><h2>Orders past ship date (oldest ${s.late.length} of ${s.lateOrders})</h2><table><tr><th>Order</th><th>Customer</th><th>Status</th><th>Ship by</th><th class="n">days late</th><th class="n">value</th></tr>
+   ${s.late.map(o=>`<tr><td>${esc(o.order)}</td><td>${esc(o.customer)}</td><td>${esc(o.status)}</td><td>${esc(o.shipBy)}</td><td class="n">${o.daysLate}</td><td class="n">${money(o.value)}</td></tr>`).join('')}</table></div>`);
 }
 load();setInterval(()=>sessionStorage.hrAuth&&load(),300000);
 </script></body></html>
