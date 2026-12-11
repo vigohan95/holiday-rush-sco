@@ -48,7 +48,8 @@ async function load(){
  if(!r.ok){$('#m').innerHTML=`<div class="card w12 err">overview returned ${r.status}</div>`;return}
  const d=await r.json(),s=d.sales,l=d.lots,w=d.weather;
  // one verdict per late order, on the overview's own date; the overview stays usable if this call fails
- const lr=await fetch('/holidayrush/api/sales/late?asOf='+encodeURIComponent(d.asOf),{headers:{Authorization:auth}}),lo=lr.ok?await lr.json():null;
+ let lo=null;
+ try{const lr=await fetch('/holidayrush/api/sales/late?asOf='+encodeURIComponent(d.asOf),{headers:{Authorization:auth}});if(lr.ok)lo=await lr.json()}catch(e){}
  $('#wh').textContent=d.warehouse;$('#asof').textContent='as of '+d.asOf+' \u00b7 page built '+d.generatedUtc+' UTC';
  const maxRev=Math.max(...s.byProduct.map(p=>p.revenue),1);
  const lp=w.lastPull,pull=lp?`${esc(lp.atUtc)} UTC &middot; ${lp.ok?'<b>ok</b>':'<span class="err">failed</span>'}`
@@ -78,7 +79,7 @@ async function load(){
    <div>${DO.map(([k,t])=>`<b>${lo.counts[k]}</b> ${t}`).join(' &middot; ')}</div>
    <div class="muted">Units already on a truck are taken off, the rest is filled through the bill of materials from shippable lots, oldest order first. The ones that need more than packing come first; all ${lo.lateOrders} are at /holidayrush/api/sales/late.</div>
    <table><tr><th>Order</th><th>Customer</th><th>Ship by</th><th class="n">days late</th><th class="n">value</th><th>Do</th><th>Why</th></tr>
-   ${lo.orders.map((o,i)=>[DO.findIndex(([k])=>k===o.verdict)+(o.verdict==='inTransit'&&!o.shipments.some(t=>t.overdueDays)?1:0),i,o]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,8)
+   ${lo.orders.map((o,i)=>[DO.findIndex(([k])=>k===o.verdict)+(o.verdict==='inTransit'&&!o.shipments.some(t=>t.overdueDays)?.5:0),i,o]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,8)
      .map(([,,o])=>`<tr><td>${esc(o.order.slice(0,8))}</td><td>${esc(o.customer)}</td><td style="white-space:nowrap">${esc(o.shipBy)}</td><td class="n">${o.daysLate}</td><td class="n">${money(o.value)}</td><td><b>${esc(o.verdict)}</b></td><td>${esc(o.reason)}</td></tr>`).join('')}</table></div>`
   :`<div class="card w12"><h2>Orders past ship date (oldest ${s.late.length} of ${s.lateOrders})</h2><table><tr><th>Order</th><th>Customer</th><th>Status</th><th>Ship by</th><th class="n">days late</th><th class="n">value</th></tr>
    ${s.late.map(o=>`<tr><td>${esc(o.order)}</td><td>${esc(o.customer)}</td><td>${esc(o.status)}</td><td>${esc(o.shipBy)}</td><td class="n">${o.daysLate}</td><td class="n">${money(o.value)}</td></tr>`).join('')}</table></div>`);

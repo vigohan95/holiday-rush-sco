@@ -229,7 +229,7 @@ ClassMethod Overview() As %Status
     if asOf = "" quit ..Fail(400, "asOf must be YYYY-MM-DD")
     // the KPI tiles come from cubes built for the snapshot day, so the rest of the screen stays on it too
     set snap = ##class(HolidayRush.SupplierKpi).DefaultAsOf()
-    if asOf '= snap quit ..Fail(400, "the overview is built for the "_snap_" snapshot; other dates are on /lot, /supplier and /humidity")
+    if asOf '= snap quit ..Fail(400, "the overview is built for the "_snap_" snapshot; other dates are on /lot, /supplier, /humidity and /sales/late")
     write ##class(HolidayRush.Overview).Data(asOf).%ToJSON()
     quit $$$OK
 }

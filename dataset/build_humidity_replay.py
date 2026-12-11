@@ -8,7 +8,7 @@ every timestamp forward 364 days. 364 keeps the weekday: Fri Dec 12 2025 becomes
 Fri Dec 11 2026, so a Monday-morning story still lands on a Monday.
 
     python dataset/build_humidity_replay.py            # rewrites the CSV next to this file
-    python dataset/build_humidity_replay.py --proxy http://127.0.0.1:7897
+    python dataset/build_humidity_replay.py --proxy http://proxy.example:8080
 """
 import argparse, csv, json, os, urllib.request
 from datetime import datetime, timedelta
