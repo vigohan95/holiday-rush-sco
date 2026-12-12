@@ -3,7 +3,7 @@
 /// Rule (same as humidity.py, which checks it from the CSV alone):
 /// - basis "zone" (default): the humidity outdoor air reaches once it drifts into a cool,
 ///   drafty part of the warehouse, from the outdoor dew point and a zone temperature
-///   (default 10 C). Plain outdoor RH is high nearly every other day in a Pennsylvania
+///   (default 10 C). Outdoor RH alone would keep a warning open most of a Pennsylvania
 ///   winter, so alerting on it would train Sam to ignore the alert. basis "outdoor" is
 ///   still there for anyone who wants it.
 /// - one value per UTC hour (highest reading in the hour; observed beats forecast);
