@@ -1,0 +1,3 @@
+relationship 451e049f-73f5-5871-aaf2-03283ef10ff3
+	fromColumn: 'PO Risk'.Supplier
+	toColumn: Suppliers.Supplier

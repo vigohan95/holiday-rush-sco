@@ -1,0 +1,103 @@
+/// GET /supplier/scorecard: one row per supplier, 8-hour on-time window against committedTimeOfArrival.
+table 'Suppliers'
+	lineageTag: 79451360-79a1-515a-8e6c-4bc4c0a45f7a
+
+	measure 'On-time Rate' = DIVIDE ( SUM ( Suppliers[Shipments On Time] ), SUM ( Suppliers[Shipments Delivered] ) )
+		formatString: 0.0%
+		lineageTag: f520d4fb-53f9-5910-99d9-9a78823c5c73
+
+	measure 'Overdue Shipments' = SUM ( Suppliers[Overdue In Transit] )
+		formatString: 0
+		lineageTag: f555cf89-c87e-5a7c-8fad-474e961d7c4e
+
+	column 'Supplier'
+		dataType: string
+		lineageTag: 89d4225a-cbb4-5d95-a689-ab77173e41b1
+		summarizeBy: none
+		sourceColumn: Supplier
+
+	column 'Supplier Name'
+		dataType: string
+		lineageTag: e6c0ad8a-61e6-53b6-986b-e74ea238b338
+		summarizeBy: none
+		sourceColumn: Supplier Name
+
+	column 'Supplier Type'
+		dataType: string
+		lineageTag: b2019db9-14c7-521f-9575-96b8f3cf1abe
+		summarizeBy: none
+		sourceColumn: Supplier Type
+
+	column 'Shipments Delivered'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 0b5b06b0-981d-5df8-a5a1-a0c5b0b2f246
+		summarizeBy: none
+		sourceColumn: Shipments Delivered
+
+	column 'Shipments On Time'
+		dataType: int64
+		formatString: #,0
+		lineageTag: bd45683c-c71f-5b39-a5a1-a250df891143
+		summarizeBy: none
+		sourceColumn: Shipments On Time
+
+	column 'On-time %'
+		dataType: double
+		formatString: 0.0
+		lineageTag: d54027d9-29f0-5c76-a281-067046c49bdf
+		summarizeBy: none
+		sourceColumn: On-time %
+
+	column 'Last 14 Days %'
+		dataType: double
+		formatString: 0.0
+		lineageTag: 177a3bf6-88f0-5351-b4db-73521cdbfe79
+		summarizeBy: none
+		sourceColumn: Last 14 Days %
+
+	column 'Avg Days Late'
+		dataType: double
+		formatString: 0.00
+		lineageTag: 1fff2afa-55f4-555a-be35-1a6e1f2224ec
+		summarizeBy: none
+		sourceColumn: Avg Days Late
+
+	column 'Worst Days Late'
+		dataType: int64
+		formatString: 0
+		lineageTag: 4a27b5fb-a3d8-53de-b5e3-9d6fee3fd7c7
+		summarizeBy: none
+		sourceColumn: Worst Days Late
+
+	column 'Overdue In Transit'
+		dataType: int64
+		formatString: 0
+		lineageTag: 6ff7b4d7-109a-5880-9c70-e81982e2d945
+		summarizeBy: none
+		sourceColumn: Overdue In Transit
+
+	column 'POs Affected'
+		dataType: int64
+		formatString: #,0
+		lineageTag: 7fb857ef-c379-5592-b29a-0da78d898633
+		summarizeBy: none
+		sourceColumn: POs Affected
+
+	column 'PO Value Affected'
+		dataType: double
+		formatString: \$#,0
+		lineageTag: eb20cd52-336d-59cc-8e39-927f39a22ca4
+		summarizeBy: none
+		sourceColumn: PO Value Affected
+
+	partition 'Suppliers' = m
+		mode: import
+		source =
+				let
+				    Source = Json.Document(Web.Contents(BaseUrl, [RelativePath = "supplier/scorecard", Query = [asOf = AsOf], Headers = [Authorization = "Basic " & Binary.ToText(Text.ToBinary(User & ":" & Password), BinaryEncoding.Base64)]])),
+				    Rows = Table.FromRecords(Source[suppliers], {"supplier", "name", "type", "delivered", "onTime", "onTimePct", "recentOnTimePct", "avgDaysLate", "worstDaysLate", "overdueInTransit", "posAffected", "poValueAffected"}, MissingField.UseNull),
+				    Renamed = Table.RenameColumns(Rows, {{"supplier", "Supplier"}, {"name", "Supplier Name"}, {"type", "Supplier Type"}, {"delivered", "Shipments Delivered"}, {"onTime", "Shipments On Time"}, {"onTimePct", "On-time %"}, {"recentOnTimePct", "Last 14 Days %"}, {"avgDaysLate", "Avg Days Late"}, {"worstDaysLate", "Worst Days Late"}, {"overdueInTransit", "Overdue In Transit"}, {"posAffected", "POs Affected"}, {"poValueAffected", "PO Value Affected"}}),
+				    Typed = Table.TransformColumnTypes(Renamed, {{"Supplier", type text}, {"Supplier Name", type text}, {"Supplier Type", type text}, {"Shipments Delivered", Int64.Type}, {"Shipments On Time", Int64.Type}, {"On-time %", type number}, {"Last 14 Days %", type number}, {"Avg Days Late", type number}, {"Worst Days Late", Int64.Type}, {"Overdue In Transit", Int64.Type}, {"POs Affected", Int64.Type}, {"PO Value Affected", type number}})
+				in
+				    Typed

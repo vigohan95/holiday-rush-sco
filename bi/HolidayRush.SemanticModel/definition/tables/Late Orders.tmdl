@@ -1,0 +1,90 @@
+/// GET /sales/late: every sales order past its ship-by date with what to do about it.
+table 'Late Orders'
+	lineageTag: 87e2e6d3-6824-576a-a257-b92a9886d38f
+
+	measure 'Late Orders Count' = COUNTROWS ( 'Late Orders' )
+		formatString: 0
+		lineageTag: 9dbae8e3-e49a-51d8-9e71-fe842518f744
+
+	measure 'Ship Today' = CALCULATE ( COUNTROWS ( 'Late Orders' ), 'Late Orders'[Verdict] = "ship" )
+		formatString: 0
+		lineageTag: f8fccba6-8607-5b8c-b1b4-8976afb3b737
+
+	measure 'On A Truck' = CALCULATE ( COUNTROWS ( 'Late Orders' ), 'Late Orders'[Verdict] = "inTransit" )
+		formatString: 0
+		lineageTag: 52f88242-c151-5122-9d35-a999de9baa20
+
+	measure 'Late Order Value' = SUM ( 'Late Orders'[Order Value] )
+		formatString: \$#,0.00
+		lineageTag: 239c19fe-21b3-5a18-9200-68f33e33a7e0
+
+	column 'Order Id'
+		dataType: string
+		isHidden
+		lineageTag: 8e7d7af9-1e45-5086-bdad-c99fd187511f
+		summarizeBy: none
+		sourceColumn: Order Id
+
+	column 'Customer'
+		dataType: string
+		lineageTag: 0449ca12-ad77-59d1-a344-3c0cd3da7aa5
+		summarizeBy: none
+		sourceColumn: Customer
+
+	column 'Order Status'
+		dataType: string
+		lineageTag: 183646d2-9ac4-5573-9070-6a7020d04554
+		summarizeBy: none
+		sourceColumn: Order Status
+
+	column 'Ship By'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 1f4bbeb0-c96b-5570-b3dd-1ce958053f72
+		summarizeBy: none
+		sourceColumn: Ship By
+
+	column 'Days Late'
+		dataType: int64
+		formatString: 0
+		lineageTag: 78424d9c-8b33-5af3-ac06-657d2531b2e6
+		summarizeBy: none
+		sourceColumn: Days Late
+
+	column 'Order Value'
+		dataType: double
+		formatString: \$#,0.00
+		lineageTag: 2c6554fa-ae2c-53e8-822c-8bc02dacd948
+		summarizeBy: none
+		sourceColumn: Order Value
+
+	column 'Verdict'
+		dataType: string
+		lineageTag: 7690a737-d1a1-5bd5-9bdf-e470e43e88bb
+		summarizeBy: none
+		sourceColumn: Verdict
+
+	column 'Reason'
+		dataType: string
+		lineageTag: fdd69b40-5298-5c2f-8f72-146dcaf0e2a0
+		summarizeBy: none
+		sourceColumn: Reason
+
+	column 'Order'
+		dataType: string
+		lineageTag: e2c920dd-3a7f-559b-9663-8bc437bc0f8f
+		summarizeBy: none
+		sourceColumn: Order
+
+	partition 'Late Orders' = m
+		mode: import
+		source =
+				let
+				    Source = Json.Document(Web.Contents(BaseUrl, [RelativePath = "sales/late", Query = [asOf = AsOf], Headers = [Authorization = "Basic " & Binary.ToText(Text.ToBinary(User & ":" & Password), BinaryEncoding.Base64)]])),
+				    Rows = Table.FromRecords(Source[orders], {"order", "customer", "status", "shipBy", "daysLate", "value", "verdict", "reason"}, MissingField.UseNull),
+				    Renamed = Table.RenameColumns(Rows, {{"order", "Order Id"}, {"customer", "Customer"}, {"status", "Order Status"}, {"shipBy", "Ship By"}, {"daysLate", "Days Late"}, {"value", "Order Value"}, {"verdict", "Verdict"}, {"reason", "Reason"}}),
+				    Typed = Table.TransformColumnTypes(Renamed, {{"Order Id", type text}, {"Customer", type text}, {"Order Status", type text}, {"Days Late", Int64.Type}, {"Order Value", type number}, {"Verdict", type text}, {"Reason", type text}}),
+				    Dated = Table.TransformColumns(Typed, {{"Ship By", each Date.FromText(_, [Format = "yyyy-MM-dd"]), type date}}),
+				    Add0 = Table.AddColumn(Dated, "Order", each Text.Start([Order Id], 8), type text)
+				in
+				    Add0

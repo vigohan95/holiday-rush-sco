@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "HolidayRush"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "1e859d5a-038f-5a98-9048-29048c165f68"
+  }
+}

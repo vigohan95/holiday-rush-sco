@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "HolidayRush"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "c7d1f469-f7ac-53d9-9ed6-ba460920c7a9"
+  }
+}

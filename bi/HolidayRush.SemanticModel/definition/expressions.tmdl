@@ -1,0 +1,22 @@
+/// HolidayRush REST API root on the SCO instance.
+expression BaseUrl = "http://localhost:52773/holidayrush/api" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: b2454043-d18b-5529-a882-23daf33758be
+
+	annotation PBI_ResultType = Text
+
+/// The queries send these as a Basic header themselves: IRIS answers 401 without a WWW-Authenticate challenge, so a Basic credential typed into Power BI is never sent. Choose Anonymous when Power BI asks.
+expression User = "sam" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 1a824cb9-dd3d-5b2a-b744-0d5f406bf9b2
+
+	annotation PBI_ResultType = Text
+
+expression Password = "holiday" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 2c4f81a0-142a-53df-8266-1f847d16094c
+
+	annotation PBI_ResultType = Text
+
+/// Snapshot date the API is asked about. The contest's today is 2026-12-11.
+expression AsOf = "2026-12-11" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 741a3218-30ac-5461-bf19-2b03f64b73b9
+
+	annotation PBI_ResultType = Text

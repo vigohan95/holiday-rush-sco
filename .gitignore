@@ -1,3 +1,4 @@
 .sco-ce/
 .contest-data/
 __pycache__/
+bi/**/.pbi/

@@ -1,0 +1,123 @@
+/// GET /supplier/porisk: open POs whose supplier's p90 lead time lands after the promise, plus open POs already past it.
+table 'PO Risk'
+	lineageTag: d6f72f4e-5b7b-57c7-98d2-2865a487d53c
+
+	/// Not yet due, but the supplier's p90 lead time says they will miss the promise.
+	measure 'POs At Risk' = CALCULATE ( COUNTROWS ( 'PO Risk' ), 'PO Risk'[Already Late] = FALSE () )
+		formatString: 0
+		lineageTag: a1653f1a-45a7-529b-9ecf-06bc66ecf2ec
+
+	measure 'POs Already Late' = CALCULATE ( COUNTROWS ( 'PO Risk' ), 'PO Risk'[Already Late] = TRUE () )
+		formatString: 0
+		lineageTag: 42d07742-ce64-5847-a65f-f161a98b87df
+
+	measure 'Value At Risk' = CALCULATE ( SUM ( 'PO Risk'[PO Value] ), 'PO Risk'[Already Late] = FALSE () )
+		formatString: \$#,0
+		lineageTag: e6047afa-0ae9-59e0-ae3c-6eceaa96a94d
+
+	column 'PO Id'
+		dataType: string
+		isHidden
+		lineageTag: 95f0a5a3-ea6c-55ee-81c0-8fc224716fce
+		summarizeBy: none
+		sourceColumn: PO Id
+
+	column 'Supplier'
+		dataType: string
+		lineageTag: 89d4225a-cbb4-5d95-a689-ab77173e41b1
+		summarizeBy: none
+		sourceColumn: Supplier
+
+	column 'Already Late'
+		dataType: boolean
+		lineageTag: 0f0d5175-96d4-5077-8fac-cbf180785f5f
+		summarizeBy: none
+		sourceColumn: Already Late
+
+	column 'Days Past Promise'
+		dataType: int64
+		formatString: 0
+		lineageTag: b7fbe453-2363-5708-8df9-842696bfe4d8
+		summarizeBy: none
+		sourceColumn: Days Past Promise
+
+	column 'PO Value'
+		dataType: double
+		formatString: \$#,0.00
+		lineageTag: 93861a46-d983-57b7-8a8e-b958b23a3dd5
+		summarizeBy: none
+		sourceColumn: PO Value
+
+	column 'Placed'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 44364129-5bfc-56b1-90a3-c0298f9b989f
+		summarizeBy: none
+		sourceColumn: Placed
+
+	column 'Promised'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: 0ad33a56-5e4e-56e6-b3fd-92fa511708c5
+		summarizeBy: none
+		sourceColumn: Promised
+
+	column 'p90 Lead Days'
+		dataType: int64
+		formatString: 0
+		lineageTag: 2fd861db-95f3-5cf1-8514-cecc693daf7c
+		summarizeBy: none
+		sourceColumn: p90 Lead Days
+
+	column 'Receipts Behind p90'
+		dataType: int64
+		formatString: 0
+		lineageTag: 040f1f77-6ea4-5d4a-8521-78b693405301
+		summarizeBy: none
+		sourceColumn: Receipts Behind p90
+
+	column 'p90 Arrival'
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: d8692890-5f3e-5cf9-8c38-4a2d7d10b4ca
+		summarizeBy: none
+		sourceColumn: p90 Arrival
+
+	column 'Days Over Promise'
+		dataType: int64
+		formatString: 0
+		lineageTag: b7955b87-dfff-5d60-8354-1b5c6d509291
+		summarizeBy: none
+		sourceColumn: Days Over Promise
+
+	column 'Reason'
+		dataType: string
+		lineageTag: fdd69b40-5298-5c2f-8f72-146dcaf0e2a0
+		summarizeBy: none
+		sourceColumn: Reason
+
+	column 'PO'
+		dataType: string
+		lineageTag: 5c7ae04a-5928-5e20-8f80-88d85eecbe91
+		summarizeBy: none
+		sourceColumn: PO
+
+	column 'Status'
+		dataType: string
+		lineageTag: 52b4350d-4e5e-5379-8283-f90738197636
+		summarizeBy: none
+		sourceColumn: Status
+
+	partition 'PO Risk' = m
+		mode: import
+		source =
+				let
+				    Source = Json.Document(Web.Contents(BaseUrl, [RelativePath = "supplier/porisk", Query = [asOf = AsOf], Headers = [Authorization = "Basic " & Binary.ToText(Text.ToBinary(User & ":" & Password), BinaryEncoding.Base64)]])),
+				    Rows = Table.FromRecords(Source[pos], {"po", "supplier", "alreadyLate", "daysPastPromise", "value", "placed", "promised", "p90Days", "n", "expected", "daysOver", "reason"}, MissingField.UseNull),
+				    Renamed = Table.RenameColumns(Rows, {{"po", "PO Id"}, {"supplier", "Supplier"}, {"alreadyLate", "Already Late"}, {"daysPastPromise", "Days Past Promise"}, {"value", "PO Value"}, {"placed", "Placed"}, {"promised", "Promised"}, {"p90Days", "p90 Lead Days"}, {"n", "Receipts Behind p90"}, {"expected", "p90 Arrival"}, {"daysOver", "Days Over Promise"}, {"reason", "Reason"}}),
+				    Typed = Table.TransformColumnTypes(Renamed, {{"PO Id", type text}, {"Supplier", type text}, {"Already Late", type logical}, {"Days Past Promise", Int64.Type}, {"PO Value", type number}, {"p90 Lead Days", Int64.Type}, {"Receipts Behind p90", Int64.Type}, {"Days Over Promise", Int64.Type}, {"Reason", type text}}),
+				    Dated = Table.TransformColumns(Typed, {{"Placed", each Date.FromText(_, [Format = "yyyy-MM-dd"]), type date}, {"Promised", each Date.FromText(_, [Format = "yyyy-MM-dd"]), type date}, {"p90 Arrival", each Date.FromText(_, [Format = "yyyy-MM-dd"]), type date}}),
+				    Add0 = Table.AddColumn(Dated, "PO", each Text.Start([PO Id], 8), type text),
+				    Add1 = Table.AddColumn(Add0, "Status", each if [Already Late] then "past promise" else "p90 risk", type text)
+				in
+				    Add1

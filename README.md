@@ -76,6 +76,14 @@ Not run by `setup.sh`, because it writes into SC_Data until it rolls back: `pyth
 
 The humidity-by-week pivot shows weather data by [Open-Meteo.com](https://open-meteo.com/) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), every timestamp moved +364 days; [dataset/NOTICE.md](dataset/NOTICE.md) has the details.
 
+**Power BI report.** Open `bi/HolidayRush.pbip` in Power BI Desktop (free; we used 2.160, Microsoft Store build) while SCO is running and press Refresh. It imports three API calls, `/supplier/scorecard`, `/supplier/porisk` and `/sales/late`, as `sam`. If Power BI asks how to sign in to `http://localhost:52773/`, pick Anonymous: the queries send the Basic header themselves, because IRIS answers a request without credentials with a bare 401 and no `WWW-Authenticate` challenge, so a Basic credential typed into Power BI is never sent (we tried that first). The URL, user, password and snapshot date are Power Query parameters (Transform data > Edit parameters).
+
+Page *Suppliers* is for the first call of the morning: click a supplier bar and the cards and the PO table narrow to that supplier, so you see which of its open POs its own p90 lead time says will miss the promise, and the ones already past it. Page *Late orders* is the packing list: the 93 late orders with verdict and reason, filtered by clicking a verdict or a customer. The project is plain text (TMDL model, PBIR report), so it diffs like the rest of the repo. After a refresh on the 12-11 snapshot the model reads 57 POs at p90 risk, $178,040, 22 inbound shipments past ETA, 59.6% on time, and 93 / 82 / 11 late orders; we compared those and the per-supplier numbers with the API through the model's DAX engine, 36 of 36 equal.
+
+![Power BI, Suppliers page with North Pole Confections selected](docs/powerbi-suppliers.png)
+
+![Power BI, Late orders page](docs/powerbi-late-orders.png)
+
 **Interoperability.** Management Portal, `http://localhost:52773/csp/sys/UtilHome.csp`, namespace `SC`, Interoperability > Configure > Production. SCO already runs `SC.Core.BP.SCDefaultProduction` there and a namespace runs one production at a time, so our three items are added to it, category `HolidayRush`:
 
 - `HolidayRush Weather Service`: wakes every 3600 s (and once on start), asks for a pull, and only asks for an alert run if the pull worked.
@@ -167,15 +175,24 @@ All under `/holidayrush/api`, basic auth, JSON. Dates are `YYYY-MM-DD`; humidity
 - `setup/`: install, data loader, checks, KPI definitions (`setup/kpis/*.json`), [NOTES.md](setup/NOTES.md) with what broke on a clean machine
 - `*.py` at the root: the CSV-only reference rules the checks compare against, with unit tests
 - `dataset/`: the humidity replay set and its build script
+- `bi/`: the Power BI project (`HolidayRush.pbip`)
 
 ## Bonus Table
 
-| Bonus | Points | Where |
+| Bonus Title | Proof | Added |
 |---|---|---|
-| Embedded Python | 3 | [`src/HolidayRush/LeadTime.cls`](src/HolidayRush/LeadTime.cls): `BySupplierJSON` is a `[Language = python]` method that computes supplier lead times from purchase orders and shipment receipts. Try it: `curl -u sam:holiday "http://localhost:52773/holidayrush/api/supplier/leadtimes?asOf=2026-12-11"` (6 suppliers, 1,667 receipts, p90 8-9 days). `AtRiskJSON` uses those p90s to flag open POs whose p90 benchmark is past the promise (57 not yet due on 12-11), which feeds the supplier issues and the dashboard. `setup/check_supplier.py` compares both with a CSV-only reference on 5 dates. [`src/HolidayRush/LateOrders.cls`](src/HolidayRush/LateOrders.cls): `DecideJSON` gives each late sales order its verdict, checked order by order by `setup/check_late_orders.py`. |
-| Build Your Own Dataset | 3 | [`dataset/humidity_LOC-WARE-001.csv`](dataset/humidity_LOC-WARE-001.csv): 1,776 hourly humidity, dew point and temperature readings for the warehouse coordinates, shifted onto the contest calendar, rebuilt by `dataset/build_humidity_replay.py` (Open-Meteo, CC BY 4.0, see [dataset/NOTICE.md](dataset/NOTICE.md)). `setup.sh` loads it in its checks (with `SKIP_CHECKS=1`, load it with the first command of step 3 in *Check the four tasks yourself*) and the humidity rule runs on it: step 3 of *Check the four tasks yourself* opens the 12-18 humidity alert from it, and the BI weekly humidity chart is built from it. |
-| Docker Container Usage | 2 | `sh setup/setup.sh` starts SCO from the official [Community Edition compose](https://github.com/intersystems-community/sco-community-setup-example) with [`setup/compose.local.yml`](setup/compose.local.yml) layered on top, installs this app into it, and checks it; *Check the four tasks yourself* has the commands for each warehouse task. |
-| Find a bug in SCO | 3 | [sco-bug-reports#52](https://github.com/intersystems-community/sco-bug-reports/issues/52): `KpiApiImpl.GetKpiValue` zwrites `%request` to the current device when called directly. We hit it building the dashboard tiles; [`src/HolidayRush/Overview.cls`](src/HolidayRush/Overview.cls) sends the device to `/dev/null` around the call. [sco-bug-reports#53](https://github.com/intersystems-community/sco-bug-reports/issues/53): a Data API `PUT` to a uid written in another letter case rewrites the stored uid. Found while testing mixed-case ids ([`setup/check_mixed_case.py`](setup/check_mixed_case.py)); the scorecard and PO risk output stay the same with a supplier uid rewritten that way. |
+| Build Your Own Dataset | [`dataset/humidity_LOC-WARE-001.csv`](dataset/humidity_LOC-WARE-001.csv): 1,776 hourly humidity, dew point and temperature readings for the warehouse coordinates, shifted onto the contest calendar, rebuilt by `dataset/build_humidity_replay.py` (Open-Meteo, CC BY 4.0, see [dataset/NOTICE.md](dataset/NOTICE.md)). `setup.sh` loads it in its checks (with `SKIP_CHECKS=1`, load it with the first command of step 3 in *Check the four tasks yourself*) and the humidity rule runs on it: step 3 of *Check the four tasks yourself* opens the 12-18 humidity alert from it, and the BI weekly humidity chart is built from it. | + |
+| Business Intelligence Visualization | [`bi/HolidayRush.pbip`](bi/HolidayRush.pbip): a Power BI Desktop report on the SCO data through the HolidayRush REST API. Click a supplier to get the POs to chase; click a verdict to get the orders to pack. Screenshots and how to refresh it are under *Power BI report* in *Where to look*. | + |
+| Embedded Python | [`src/HolidayRush/LeadTime.cls`](src/HolidayRush/LeadTime.cls): `BySupplierJSON` is a `[Language = python]` method that computes supplier lead times from purchase orders and shipment receipts. Try it: `curl -u sam:holiday "http://localhost:52773/holidayrush/api/supplier/leadtimes?asOf=2026-12-11"` (6 suppliers, 1,667 receipts, p90 8-9 days). `AtRiskJSON` uses those p90s to flag open POs whose p90 benchmark is past the promise (57 not yet due on 12-11), which feeds the supplier issues and the dashboard. `setup/check_supplier.py` compares both with a CSV-only reference on 5 dates. [`src/HolidayRush/LateOrders.cls`](src/HolidayRush/LateOrders.cls): `DecideJSON` gives each late sales order its verdict, checked order by order by `setup/check_late_orders.py`. | + |
+| Docker Container Usage | `sh setup/setup.sh` starts SCO from the official [Community Edition compose](https://github.com/intersystems-community/sco-community-setup-example) with [`setup/compose.local.yml`](setup/compose.local.yml) layered on top, installs this app into it, and checks it; *Check the four tasks yourself* has the commands for each warehouse task. | + |
+| IPM Package Deployment | | |
+| Online Demo | | |
+| Implement an InterSystems Community Idea | | |
+| Find a Bug in Supply Chain Orchestrator | [sco-bug-reports#52](https://github.com/intersystems-community/sco-bug-reports/issues/52): `KpiApiImpl.GetKpiValue` zwrites `%request` to the current device when called directly. We hit it building the dashboard tiles; [`src/HolidayRush/Overview.cls`](src/HolidayRush/Overview.cls) sends the device to `/dev/null` around the call. [sco-bug-reports#53](https://github.com/intersystems-community/sco-bug-reports/issues/53): a Data API `PUT` to a uid written in another letter case rewrites the stored uid. Found while testing mixed-case ids ([`setup/check_mixed_case.py`](setup/check_mixed_case.py)); the scorecard and PO risk output stay the same with a supplier uid rewritten that way. | + |
+| Complete the Survey | | |
+| First Article on Developer Community | | |
+| Second Article on Developer Community | | |
+| Video | | |
 
 Lead time here is order-to-receipt: one sample per purchase order per shipment that carried it, from the PO's placed date to the shipment's arrival, counting arrivals on or before `asOf`. A PO split over two shipments gives two samples; one shipment carrying several lines of the same PO gives one.
 

@@ -1,0 +1,162 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
+  "name": "orders",
+  "position": {
+    "x": 432,
+    "y": 196,
+    "z": 8000,
+    "width": 832,
+    "height": 504,
+    "tabOrder": 8000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Late Orders"
+                    }
+                  },
+                  "Property": "Order"
+                }
+              },
+              "queryRef": "Late Orders.Order",
+              "nativeQueryRef": "Order"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Late Orders"
+                    }
+                  },
+                  "Property": "Customer"
+                }
+              },
+              "queryRef": "Late Orders.Customer",
+              "nativeQueryRef": "Customer"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Late Orders"
+                    }
+                  },
+                  "Property": "Ship By"
+                }
+              },
+              "queryRef": "Late Orders.Ship By",
+              "nativeQueryRef": "Ship By"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Late Orders"
+                    }
+                  },
+                  "Property": "Days Late"
+                }
+              },
+              "queryRef": "Late Orders.Days Late",
+              "nativeQueryRef": "Days Late"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Late Orders"
+                    }
+                  },
+                  "Property": "Order Value"
+                }
+              },
+              "queryRef": "Late Orders.Order Value",
+              "nativeQueryRef": "Order Value"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Late Orders"
+                    }
+                  },
+                  "Property": "Verdict"
+                }
+              },
+              "queryRef": "Late Orders.Verdict",
+              "nativeQueryRef": "Verdict"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Late Orders"
+                    }
+                  },
+                  "Property": "Reason"
+                }
+              },
+              "queryRef": "Late Orders.Reason",
+              "nativeQueryRef": "Reason"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "Late Orders"
+                  }
+                },
+                "Property": "Days Late"
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Late orders, oldest first (GET /sales/late)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

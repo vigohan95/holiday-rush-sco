@@ -1,0 +1,162 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
+  "name": "riskTable",
+  "position": {
+    "x": 552,
+    "y": 410,
+    "z": 9000,
+    "width": 712,
+    "height": 290,
+    "tabOrder": 9000
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "PO Risk"
+                    }
+                  },
+                  "Property": "PO"
+                }
+              },
+              "queryRef": "PO Risk.PO",
+              "nativeQueryRef": "PO"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "PO Risk"
+                    }
+                  },
+                  "Property": "Supplier"
+                }
+              },
+              "queryRef": "PO Risk.Supplier",
+              "nativeQueryRef": "Supplier"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "PO Risk"
+                    }
+                  },
+                  "Property": "Promised"
+                }
+              },
+              "queryRef": "PO Risk.Promised",
+              "nativeQueryRef": "Promised"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "PO Risk"
+                    }
+                  },
+                  "Property": "p90 Arrival"
+                }
+              },
+              "queryRef": "PO Risk.p90 Arrival",
+              "nativeQueryRef": "p90 Arrival"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "PO Risk"
+                    }
+                  },
+                  "Property": "Days Over Promise"
+                }
+              },
+              "queryRef": "PO Risk.Days Over Promise",
+              "nativeQueryRef": "Days Over Promise"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "PO Risk"
+                    }
+                  },
+                  "Property": "PO Value"
+                }
+              },
+              "queryRef": "PO Risk.PO Value",
+              "nativeQueryRef": "PO Value"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "PO Risk"
+                    }
+                  },
+                  "Property": "Status"
+                }
+              },
+              "queryRef": "PO Risk.Status",
+              "nativeQueryRef": "Status"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "PO Risk"
+                  }
+                },
+                "Property": "Days Over Promise"
+              }
+            },
+            "direction": "Descending"
+          }
+        ],
+        "isDefaultSort": true
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Open POs to chase (GET /supplier/porisk)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}
