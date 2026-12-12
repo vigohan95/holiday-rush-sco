@@ -180,6 +180,39 @@ Lead time here is order-to-receipt: one sample per purchase order per shipment t
 - `*.py` at the root: the CSV-only reference rules the checks compare against, with unit tests
 - `dataset/`: the humidity replay set and its build script
 - `bi/`: the Power BI project (`HolidayRush.pbip`)
+- `module.xml`: the IPM manifest for the two supplier classes
+
+## Supplier risk as an IPM module
+
+[`module.xml`](https://github.com/vigohan95/holiday-rush-sco/blob/main/module.xml) packages two classes, `HolidayRush.SupplierKpi` and `HolidayRush.LeadTime`, for an SCO instance that wants the supplier scorecard, lead times and PO risk without the rest. They read SCO's own tables and use Embedded Python. Nothing else comes with them: no users, no web application, no data, no dashboard. The module is not in the community registry yet, so load it from a clone.
+
+SCO Community Edition 2026.1-1.7.3 ships without IPM, but its `SC` namespace still maps the `%IPM.*` routines to IRISSYS. Leave that in and IPM installs, then every `load` and `install` stops with `ERROR #5770: Object open failed because 'Name' key value of ... was not found`. So the mapping goes first. From the clone, copy the manifest and the sources into the container:
+
+```sh
+docker exec <sco container> mkdir /tmp/holiday-rush
+docker cp module.xml <sco container>:/tmp/holiday-rush/
+docker cp src <sco container>:/tmp/holiday-rush/
+```
+
+Then in an IRIS terminal (`docker exec -it <sco container> iris session IRIS`), as an administrator:
+
+```objectscript
+zn "%SYS"
+do ##class(Config.MapRoutines).Delete("SC","%IPM.*")
+zn "SC"
+s version="0.10.11" s r=##class(%Net.HttpRequest).%New(),r.Server="pm.community.intersystems.com",r.SSLConfiguration="ISC.FeatureTracker.SSL.Config" d r.Get("/packages/zpm/"_version_"/installer"),$system.OBJ.LoadStream(r.HttpResponse.Data,"c")
+zpm "load /tmp/holiday-rush"
+```
+
+With the contest dataset loaded:
+
+```objectscript
+set k=##class(HolidayRush.SupplierKpi).Scorecard("2026-12-11") write k.%Size(),!
+set l=##class(HolidayRush.LeadTime).BySupplier("2026-12-11") write l.%Size(),!
+set r=##class(HolidayRush.LeadTime).AtRisk("2026-12-11") write r.%Size(),!
+```
+
+That prints 6, 6 and 79: six suppliers scored, six with lead times, 79 purchase orders flagged, of which 22 are already overdue and 57 are not yet due. We ran this on an SCO CE instance that had never seen `setup.sh`; before the load it had no `HolidayRush` class, after it exactly these two.
 
 ## Bonus Table
 
