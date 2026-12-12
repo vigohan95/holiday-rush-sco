@@ -30,7 +30,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Click a supplier bar to see its open POs that its own p90 lead time says will miss the promise. Snapshot: AsOf parameter (2026-12-11).",
+                    "value": "Click a supplier bar to narrow the cards and the PO table to it. Snapshot date: the AsOf parameter (default 2026-12-11).",
                     "textStyle": {
                       "fontSize": "11pt"
                     }

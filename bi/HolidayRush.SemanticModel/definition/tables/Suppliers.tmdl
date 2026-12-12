@@ -12,82 +12,82 @@ table 'Suppliers'
 
 	column 'Supplier'
 		dataType: string
-		lineageTag: 89d4225a-cbb4-5d95-a689-ab77173e41b1
+		lineageTag: 4ab946d3-649d-52a5-9d8d-d61fd6d42a85
 		summarizeBy: none
 		sourceColumn: Supplier
 
 	column 'Supplier Name'
 		dataType: string
-		lineageTag: e6c0ad8a-61e6-53b6-986b-e74ea238b338
+		lineageTag: 0d17dbf4-92cb-5c12-8b0e-80d57ddc121d
 		summarizeBy: none
 		sourceColumn: Supplier Name
 
 	column 'Supplier Type'
 		dataType: string
-		lineageTag: b2019db9-14c7-521f-9575-96b8f3cf1abe
+		lineageTag: 8c1a26bd-411c-52e0-9439-925ab8207b39
 		summarizeBy: none
 		sourceColumn: Supplier Type
 
 	column 'Shipments Delivered'
 		dataType: int64
 		formatString: #,0
-		lineageTag: 0b5b06b0-981d-5df8-a5a1-a0c5b0b2f246
+		lineageTag: 6df5599f-6ec8-54bd-92c0-5d3cdce99b99
 		summarizeBy: none
 		sourceColumn: Shipments Delivered
 
 	column 'Shipments On Time'
 		dataType: int64
 		formatString: #,0
-		lineageTag: bd45683c-c71f-5b39-a5a1-a250df891143
+		lineageTag: 0091c7d0-0bd3-55ca-9684-14fcbd4d0ee6
 		summarizeBy: none
 		sourceColumn: Shipments On Time
 
 	column 'On-time %'
 		dataType: double
 		formatString: 0.0
-		lineageTag: d54027d9-29f0-5c76-a281-067046c49bdf
+		lineageTag: 327bde51-d2a4-530b-aefe-047f18d9ea67
 		summarizeBy: none
 		sourceColumn: On-time %
 
 	column 'Last 14 Days %'
 		dataType: double
 		formatString: 0.0
-		lineageTag: 177a3bf6-88f0-5351-b4db-73521cdbfe79
+		lineageTag: a2d25438-5b14-5442-889f-db60fadf19f8
 		summarizeBy: none
 		sourceColumn: Last 14 Days %
 
 	column 'Avg Days Late'
 		dataType: double
 		formatString: 0.00
-		lineageTag: 1fff2afa-55f4-555a-be35-1a6e1f2224ec
+		lineageTag: 06ba9e3e-e503-5636-8804-2bd71e62f8f7
 		summarizeBy: none
 		sourceColumn: Avg Days Late
 
 	column 'Worst Days Late'
 		dataType: int64
 		formatString: 0
-		lineageTag: 4a27b5fb-a3d8-53de-b5e3-9d6fee3fd7c7
+		lineageTag: 674c44c2-88db-57c0-a104-d3682506153c
 		summarizeBy: none
 		sourceColumn: Worst Days Late
 
 	column 'Overdue In Transit'
 		dataType: int64
 		formatString: 0
-		lineageTag: 6ff7b4d7-109a-5880-9c70-e81982e2d945
+		lineageTag: 97ebfb37-8902-5d06-9d4e-695697895410
 		summarizeBy: none
 		sourceColumn: Overdue In Transit
 
 	column 'POs Affected'
 		dataType: int64
 		formatString: #,0
-		lineageTag: 7fb857ef-c379-5592-b29a-0da78d898633
+		lineageTag: 0409a558-c82b-5f5c-a0d4-fdbcc52a43d5
 		summarizeBy: none
 		sourceColumn: POs Affected
 
 	column 'PO Value Affected'
 		dataType: double
 		formatString: \$#,0
-		lineageTag: eb20cd52-336d-59cc-8e39-927f39a22ca4
+		lineageTag: 06f55309-a360-5dc2-a123-f30dba20116b
 		summarizeBy: none
 		sourceColumn: PO Value Affected
 
@@ -98,6 +98,7 @@ table 'Suppliers'
 				    Source = Json.Document(Web.Contents(BaseUrl, [RelativePath = "supplier/scorecard", Query = [asOf = AsOf], Headers = [Authorization = "Basic " & Binary.ToText(Text.ToBinary(User & ":" & Password), BinaryEncoding.Base64)]])),
 				    Rows = Table.FromRecords(Source[suppliers], {"supplier", "name", "type", "delivered", "onTime", "onTimePct", "recentOnTimePct", "avgDaysLate", "worstDaysLate", "overdueInTransit", "posAffected", "poValueAffected"}, MissingField.UseNull),
 				    Renamed = Table.RenameColumns(Rows, {{"supplier", "Supplier"}, {"name", "Supplier Name"}, {"type", "Supplier Type"}, {"delivered", "Shipments Delivered"}, {"onTime", "Shipments On Time"}, {"onTimePct", "On-time %"}, {"recentOnTimePct", "Last 14 Days %"}, {"avgDaysLate", "Avg Days Late"}, {"worstDaysLate", "Worst Days Late"}, {"overdueInTransit", "Overdue In Transit"}, {"posAffected", "POs Affected"}, {"poValueAffected", "PO Value Affected"}}),
-				    Typed = Table.TransformColumnTypes(Renamed, {{"Supplier", type text}, {"Supplier Name", type text}, {"Supplier Type", type text}, {"Shipments Delivered", Int64.Type}, {"Shipments On Time", Int64.Type}, {"On-time %", type number}, {"Last 14 Days %", type number}, {"Avg Days Late", type number}, {"Worst Days Late", Int64.Type}, {"Overdue In Transit", Int64.Type}, {"POs Affected", Int64.Type}, {"PO Value Affected", type number}})
+				    Blanks = Table.ReplaceValue(Renamed, "", null, Replacer.ReplaceValue, {"Shipments Delivered", "Shipments On Time", "On-time %", "Last 14 Days %", "Avg Days Late", "Worst Days Late", "Overdue In Transit", "POs Affected", "PO Value Affected"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"Supplier", type text}, {"Supplier Name", type text}, {"Supplier Type", type text}, {"Shipments Delivered", Int64.Type}, {"Shipments On Time", Int64.Type}, {"On-time %", type number}, {"Last 14 Days %", type number}, {"Avg Days Late", type number}, {"Worst Days Late", Int64.Type}, {"Overdue In Transit", Int64.Type}, {"POs Affected", Int64.Type}, {"PO Value Affected", type number}})
 				in
 				    Typed

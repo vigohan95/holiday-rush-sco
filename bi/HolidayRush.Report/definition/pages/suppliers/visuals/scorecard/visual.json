@@ -27,7 +27,8 @@
                 }
               },
               "queryRef": "Suppliers.Supplier Name",
-              "nativeQueryRef": "Supplier Name"
+              "nativeQueryRef": "Supplier Name",
+              "displayName": "Supplier"
             },
             {
               "field": {
@@ -41,7 +42,8 @@
                 }
               },
               "queryRef": "Suppliers.On-time %",
-              "nativeQueryRef": "On-time %"
+              "nativeQueryRef": "On-time %",
+              "displayName": "On time %"
             },
             {
               "field": {
@@ -55,7 +57,8 @@
                 }
               },
               "queryRef": "Suppliers.Last 14 Days %",
-              "nativeQueryRef": "Last 14 Days %"
+              "nativeQueryRef": "Last 14 Days %",
+              "displayName": "Last 14 d %"
             },
             {
               "field": {
@@ -69,7 +72,8 @@
                 }
               },
               "queryRef": "Suppliers.Avg Days Late",
-              "nativeQueryRef": "Avg Days Late"
+              "nativeQueryRef": "Avg Days Late",
+              "displayName": "Avg days late"
             },
             {
               "field": {
@@ -83,7 +87,8 @@
                 }
               },
               "queryRef": "Suppliers.Worst Days Late",
-              "nativeQueryRef": "Worst Days Late"
+              "nativeQueryRef": "Worst Days Late",
+              "displayName": "Worst days late"
             },
             {
               "field": {
@@ -97,7 +102,8 @@
                 }
               },
               "queryRef": "Suppliers.Overdue In Transit",
-              "nativeQueryRef": "Overdue In Transit"
+              "nativeQueryRef": "Overdue In Transit",
+              "displayName": "Overdue loads"
             },
             {
               "field": {
@@ -111,7 +117,8 @@
                 }
               },
               "queryRef": "Suppliers.POs Affected",
-              "nativeQueryRef": "POs Affected"
+              "nativeQueryRef": "POs Affected",
+              "displayName": "POs affected"
             }
           ]
         }
@@ -134,6 +141,141 @@
         ],
         "isDefaultSort": true
       }
+    },
+    "objects": {
+      "columnHeaders": [
+        {
+          "properties": {
+            "autoSizeColumnWidth": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "values": [
+        {
+          "properties": {
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "190D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Suppliers.Supplier Name"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "75D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Suppliers.On-time %"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "80D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Suppliers.Last 14 Days %"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "80D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Suppliers.Avg Days Late"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "80D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Suppliers.Worst Days Late"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "80D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Suppliers.Overdue In Transit"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "80D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Suppliers.POs Affected"
+          }
+        }
+      ]
     },
     "visualContainerObjects": {
       "title": [

@@ -21,58 +21,58 @@ table 'Late Orders'
 	column 'Order Id'
 		dataType: string
 		isHidden
-		lineageTag: 8e7d7af9-1e45-5086-bdad-c99fd187511f
+		lineageTag: 95d6f310-2edc-52d8-a09f-733c3376a348
 		summarizeBy: none
 		sourceColumn: Order Id
 
 	column 'Customer'
 		dataType: string
-		lineageTag: 0449ca12-ad77-59d1-a344-3c0cd3da7aa5
+		lineageTag: 61ab0fbd-c8b0-516f-9485-0df4096f8031
 		summarizeBy: none
 		sourceColumn: Customer
 
 	column 'Order Status'
 		dataType: string
-		lineageTag: 183646d2-9ac4-5573-9070-6a7020d04554
+		lineageTag: 413945a4-87ea-5789-ab73-01b86178b6a7
 		summarizeBy: none
 		sourceColumn: Order Status
 
 	column 'Ship By'
 		dataType: dateTime
 		formatString: yyyy-mm-dd
-		lineageTag: 1f4bbeb0-c96b-5570-b3dd-1ce958053f72
+		lineageTag: 36cc2905-792d-59be-ac66-1b73df1c1512
 		summarizeBy: none
 		sourceColumn: Ship By
 
 	column 'Days Late'
 		dataType: int64
 		formatString: 0
-		lineageTag: 78424d9c-8b33-5af3-ac06-657d2531b2e6
+		lineageTag: be9f7fd9-17c4-5abf-b40e-0eb6bae5b4c2
 		summarizeBy: none
 		sourceColumn: Days Late
 
 	column 'Order Value'
 		dataType: double
 		formatString: \$#,0.00
-		lineageTag: 2c6554fa-ae2c-53e8-822c-8bc02dacd948
+		lineageTag: 0bbf8f4a-5f55-5d26-a5fe-601c0cb5d7f7
 		summarizeBy: none
 		sourceColumn: Order Value
 
 	column 'Verdict'
 		dataType: string
-		lineageTag: 7690a737-d1a1-5bd5-9bdf-e470e43e88bb
+		lineageTag: 7c301ab9-d7e7-51dc-b472-ca593e1485a4
 		summarizeBy: none
 		sourceColumn: Verdict
 
 	column 'Reason'
 		dataType: string
-		lineageTag: fdd69b40-5298-5c2f-8f72-146dcaf0e2a0
+		lineageTag: 5e1564fc-8141-5fdb-b3ae-fdbd9ca6f2d3
 		summarizeBy: none
 		sourceColumn: Reason
 
 	column 'Order'
 		dataType: string
-		lineageTag: e2c920dd-3a7f-559b-9663-8bc437bc0f8f
+		lineageTag: 45d96e9d-dddc-5cd7-bc52-1a4febd70e11
 		summarizeBy: none
 		sourceColumn: Order
 
@@ -83,8 +83,9 @@ table 'Late Orders'
 				    Source = Json.Document(Web.Contents(BaseUrl, [RelativePath = "sales/late", Query = [asOf = AsOf], Headers = [Authorization = "Basic " & Binary.ToText(Text.ToBinary(User & ":" & Password), BinaryEncoding.Base64)]])),
 				    Rows = Table.FromRecords(Source[orders], {"order", "customer", "status", "shipBy", "daysLate", "value", "verdict", "reason"}, MissingField.UseNull),
 				    Renamed = Table.RenameColumns(Rows, {{"order", "Order Id"}, {"customer", "Customer"}, {"status", "Order Status"}, {"shipBy", "Ship By"}, {"daysLate", "Days Late"}, {"value", "Order Value"}, {"verdict", "Verdict"}, {"reason", "Reason"}}),
-				    Typed = Table.TransformColumnTypes(Renamed, {{"Order Id", type text}, {"Customer", type text}, {"Order Status", type text}, {"Days Late", Int64.Type}, {"Order Value", type number}, {"Verdict", type text}, {"Reason", type text}}),
-				    Dated = Table.TransformColumns(Typed, {{"Ship By", each Date.FromText(_, [Format = "yyyy-MM-dd"]), type date}}),
+				    Blanks = Table.ReplaceValue(Renamed, "", null, Replacer.ReplaceValue, {"Days Late", "Order Value"}),
+				    Typed = Table.TransformColumnTypes(Blanks, {{"Order Id", type text}, {"Customer", type text}, {"Order Status", type text}, {"Days Late", Int64.Type}, {"Order Value", type number}, {"Verdict", type text}, {"Reason", type text}}),
+				    Dated = Table.TransformColumns(Typed, {{"Ship By", each Date.FromText(_, [Format = "yyyy-MM-dd", Culture = "en-US"]), type date}}),
 				    Add0 = Table.AddColumn(Dated, "Order", each Text.Start([Order Id], 8), type text)
 				in
 				    Add0

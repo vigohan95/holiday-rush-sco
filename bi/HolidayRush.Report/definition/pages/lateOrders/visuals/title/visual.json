@@ -30,7 +30,7 @@
               {
                 "textRuns": [
                   {
-                    "value": "Every sales order past its ship-by date with a verdict. Click a verdict to filter the list; the reason column says which lots to pull or what is missing.",
+                    "value": "Click a verdict or a customer to filter. Reason says what to pack and how carriers have done on that lane, which truck has it, or which part is short.",
                     "textStyle": {
                       "fontSize": "11pt"
                     }

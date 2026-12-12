@@ -27,7 +27,8 @@
                 }
               },
               "queryRef": "PO Risk.PO",
-              "nativeQueryRef": "PO"
+              "nativeQueryRef": "PO",
+              "displayName": "PO"
             },
             {
               "field": {
@@ -41,7 +42,8 @@
                 }
               },
               "queryRef": "PO Risk.Supplier",
-              "nativeQueryRef": "Supplier"
+              "nativeQueryRef": "Supplier",
+              "displayName": "Supplier"
             },
             {
               "field": {
@@ -55,7 +57,8 @@
                 }
               },
               "queryRef": "PO Risk.Promised",
-              "nativeQueryRef": "Promised"
+              "nativeQueryRef": "Promised",
+              "displayName": "Promised"
             },
             {
               "field": {
@@ -65,11 +68,12 @@
                       "Entity": "PO Risk"
                     }
                   },
-                  "Property": "p90 Arrival"
+                  "Property": "p90 Benchmark"
                 }
               },
-              "queryRef": "PO Risk.p90 Arrival",
-              "nativeQueryRef": "p90 Arrival"
+              "queryRef": "PO Risk.p90 Benchmark",
+              "nativeQueryRef": "p90 Benchmark",
+              "displayName": "p90 benchmark"
             },
             {
               "field": {
@@ -83,7 +87,23 @@
                 }
               },
               "queryRef": "PO Risk.Days Over Promise",
-              "nativeQueryRef": "Days Over Promise"
+              "nativeQueryRef": "Days Over Promise",
+              "displayName": "p90 days over"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "PO Risk"
+                    }
+                  },
+                  "Property": "Days Past Promise"
+                }
+              },
+              "queryRef": "PO Risk.Days Past Promise",
+              "nativeQueryRef": "Days Past Promise",
+              "displayName": "Days past promise"
             },
             {
               "field": {
@@ -97,7 +117,8 @@
                 }
               },
               "queryRef": "PO Risk.PO Value",
-              "nativeQueryRef": "PO Value"
+              "nativeQueryRef": "PO Value",
+              "displayName": "PO value"
             },
             {
               "field": {
@@ -111,13 +132,40 @@
                 }
               },
               "queryRef": "PO Risk.Status",
-              "nativeQueryRef": "Status"
+              "nativeQueryRef": "Status",
+              "displayName": "Status"
             }
           ]
         }
       },
       "sortDefinition": {
         "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "PO Risk"
+                  }
+                },
+                "Property": "Status"
+              }
+            },
+            "direction": "Descending"
+          },
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "PO Risk"
+                  }
+                },
+                "Property": "Days Past Promise"
+              }
+            },
+            "direction": "Descending"
+          },
           {
             "field": {
               "Column": {
@@ -135,6 +183,155 @@
         "isDefaultSort": true
       }
     },
+    "objects": {
+      "columnHeaders": [
+        {
+          "properties": {
+            "autoSizeColumnWidth": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "values": [
+        {
+          "properties": {
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "75D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "PO Risk.PO"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "80D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "PO Risk.Supplier"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "85D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "PO Risk.Promised"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "90D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "PO Risk.p90 Benchmark"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "70D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "PO Risk.Days Over Promise"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "70D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "PO Risk.Days Past Promise"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "85D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "PO Risk.PO Value"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "90D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "PO Risk.Status"
+          }
+        }
+      ]
+    },
     "visualContainerObjects": {
       "title": [
         {
@@ -149,7 +346,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Open POs to chase (GET /supplier/porisk)'"
+                  "Value": "'Open POs to chase, past promise first (GET /supplier/porisk)'"
                 }
               }
             }

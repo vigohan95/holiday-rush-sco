@@ -27,7 +27,8 @@
                 }
               },
               "queryRef": "Late Orders.Order",
-              "nativeQueryRef": "Order"
+              "nativeQueryRef": "Order",
+              "displayName": "Order"
             },
             {
               "field": {
@@ -41,7 +42,8 @@
                 }
               },
               "queryRef": "Late Orders.Customer",
-              "nativeQueryRef": "Customer"
+              "nativeQueryRef": "Customer",
+              "displayName": "Customer"
             },
             {
               "field": {
@@ -55,7 +57,8 @@
                 }
               },
               "queryRef": "Late Orders.Ship By",
-              "nativeQueryRef": "Ship By"
+              "nativeQueryRef": "Ship By",
+              "displayName": "Ship by"
             },
             {
               "field": {
@@ -69,7 +72,8 @@
                 }
               },
               "queryRef": "Late Orders.Days Late",
-              "nativeQueryRef": "Days Late"
+              "nativeQueryRef": "Days Late",
+              "displayName": "Days late"
             },
             {
               "field": {
@@ -83,7 +87,8 @@
                 }
               },
               "queryRef": "Late Orders.Order Value",
-              "nativeQueryRef": "Order Value"
+              "nativeQueryRef": "Order Value",
+              "displayName": "Value"
             },
             {
               "field": {
@@ -97,7 +102,8 @@
                 }
               },
               "queryRef": "Late Orders.Verdict",
-              "nativeQueryRef": "Verdict"
+              "nativeQueryRef": "Verdict",
+              "displayName": "Verdict"
             },
             {
               "field": {
@@ -111,7 +117,8 @@
                 }
               },
               "queryRef": "Late Orders.Reason",
-              "nativeQueryRef": "Reason"
+              "nativeQueryRef": "Reason",
+              "displayName": "Reason"
             }
           ]
         }
@@ -134,6 +141,141 @@
         ],
         "isDefaultSort": true
       }
+    },
+    "objects": {
+      "columnHeaders": [
+        {
+          "properties": {
+            "autoSizeColumnWidth": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "values": [
+        {
+          "properties": {
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "72D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Late Orders.Order"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "92D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Late Orders.Customer"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "82D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Late Orders.Ship By"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "50D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Late Orders.Days Late"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "70D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Late Orders.Order Value"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "70D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Late Orders.Verdict"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "360D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Late Orders.Reason"
+          }
+        }
+      ]
     },
     "visualContainerObjects": {
       "title": [
