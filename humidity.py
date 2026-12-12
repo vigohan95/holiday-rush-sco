@@ -11,7 +11,7 @@ the outdoor air would have once it drifts into a cool drafty zone (default 10 C)
 
     zone RH = 100 * e(dew point) / e(zone temperature)     (Magnus, e in hPa)
 
-At 10 C and a 70% limit that is 6 episodes in the same ten weeks, the winter storms.
+At 10 C and a 70% limit that is 6 episodes in the same ten weeks.
 basis="outdoor" keeps the plain outdoor reading for anyone who wants it.
 
 An episode is a run of consecutive hours at or over the limit, at least min_hours long.

@@ -107,7 +107,7 @@ calendar overlaps real dates; before the split, the first live fetch overwrote 7
 
 Why the default rule is not "outdoor RH is high": outdoor RH >= 85% for 3+ hours happened
 32 times in the ten replay weeks. Converting the outdoor dew point to the RH it reaches in a
-10 C drafty zone and alerting at 70% for 3+ hours gives 6 spells, the storm fronts
+10 C drafty zone and alerting at 70% for 3+ hours gives 6 spells
 (largest: Fri Dec 18, 12 h, peak 100%). basis=outdoor is kept as an option.
 
 Checked by `setup/check_humidity.py` against `humidity.py` (CSV only): 584 as-of hours on
