@@ -19,6 +19,11 @@ Method OnTask() As %Status
             quit
         }
         set fetched = ##class(HolidayRush.HumidityFeed).FetchNWS(..Location)
+        // same as the production service: no re-judge on a pull that didn't happen
+        if fetched.error '= "" {
+            set ^HolidayRush("humidity", "lastRun") = $listbuild($zdatetime($ztimestamp, 3), fetched.%ToJSON(), "skipped: "_fetched.error)
+            quit
+        }
         set run = ##class(HolidayRush.HumidityAlerts).Run("", ..Location)
         set ^HolidayRush("humidity", "lastRun") = $listbuild($zdatetime($ztimestamp, 3), fetched.%ToJSON(), run.opened, run.refreshed, run.closed)
     } catch e {
