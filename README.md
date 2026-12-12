@@ -196,7 +196,7 @@ Lead time here is order-to-receipt: one sample per purchase order per shipment t
 | Complete the Survey | | |
 | First Article on Developer Community | [Late orders in Supply Chain Orchestrator: net out SC_Data.SalesShipmentLine before you call an order short](https://community.intersystems.com/post/late-orders-supply-chain-orchestrator-net-out-scdata-salesshipmentline-you-call-order-short): why `/sales/late` subtracts what is already on a truck before it calls an order short (counted on gross quantities, 15 of the 82 orders that ship today on 12-11 would come out as split or wait). | + |
 | Second Article on Developer Community | | |
-| Video | [Sam's Monday-morning check](https://youtu.be/ZUJTB4vFOiM) (3 min 10 s, captions, no narration): the running app on the 12-11 snapshot, from the 93 late orders through lots, suppliers, PO risk and the humidity issue to Sam's plan for the morning, then the IRIS BI dashboard and the Power BI report. | + |
+| Video | [Sam's Monday-morning check](https://youtu.be/ZUJTB4vFOiM) (3 min 10 s, captions, no narration): the running app on the 12-11 snapshot, from the 93 late orders through lots, suppliers, PO risk and the humidity issue to Sam's plan for the morning, then the IRIS BI dashboard and two screenshots of the Power BI report. | + |
 
 ## Known limits
 
