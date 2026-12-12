@@ -186,7 +186,7 @@ Lead time here is order-to-receipt: one sample per purchase order per shipment t
 
 [`module.xml`](https://github.com/vigohan95/holiday-rush-sco/blob/main/module.xml) packages two classes, `HolidayRush.SupplierKpi` and `HolidayRush.LeadTime`, for an SCO instance that wants the supplier scorecard, lead times and PO risk without the rest. They read SCO's own tables and use Embedded Python. Nothing else comes with them: no users, no web application, no data, no dashboard. The module is not in the community registry yet, so load it from a clone.
 
-SCO Community Edition 2026.1-1.7.3 ships without IPM, but its `SC` namespace still maps the `%IPM.*` routines to IRISSYS. Leave that in and IPM installs, then every `load` and `install` stops with `ERROR #5770: Object open failed because 'Name' key value of ... was not found`. So the mapping goes first. From the clone, copy the manifest and the sources into the container:
+SCO Community Edition 2026.1-1.7.3 ships without IPM. On a fresh instance the IPM 0.10.11 installer failed in `SC` with `ERROR #5770: Object open failed because 'Name' key value of 'zpm' was not found`. The image still had a `%IPM.*` routine mapping from `SC` to IRISSYS; removing it before installing IPM fixed that on two fresh instances. If IPM already works in your `SC` namespace, skip the first two lines of the terminal block. From the clone, copy the manifest and the sources into a new directory in the container (`docker ps` gives its name, put it in place of `<sco container>`):
 
 ```sh
 docker exec <sco container> mkdir /tmp/holiday-rush
@@ -194,17 +194,17 @@ docker cp module.xml <sco container>:/tmp/holiday-rush/
 docker cp src <sco container>:/tmp/holiday-rush/
 ```
 
-Then in an IRIS terminal (`docker exec -it <sco container> iris session IRIS`), as an administrator:
+Then in an IRIS terminal (`docker exec -it <sco container> iris session IRIS`), as an administrator with `%All`. The second line should print 1; if it doesn't, stop there:
 
 ```objectscript
 zn "%SYS"
-do ##class(Config.MapRoutines).Delete("SC","%IPM.*")
+write ##class(Config.MapRoutines).Delete("SC","%IPM.*"),!
 zn "SC"
 s version="0.10.11" s r=##class(%Net.HttpRequest).%New(),r.Server="pm.community.intersystems.com",r.SSLConfiguration="ISC.FeatureTracker.SSL.Config" d r.Get("/packages/zpm/"_version_"/installer"),$system.OBJ.LoadStream(r.HttpResponse.Data,"c")
 zpm "load /tmp/holiday-rush"
 ```
 
-With the contest dataset loaded:
+With the contest dataset loaded (`python3 setup/load_dataset.py --dataset <dataset dir> --container <sco container>` from the clone), in the `SC` namespace:
 
 ```objectscript
 set k=##class(HolidayRush.SupplierKpi).Scorecard("2026-12-11") write k.%Size(),!
@@ -212,7 +212,7 @@ set l=##class(HolidayRush.LeadTime).BySupplier("2026-12-11") write l.%Size(),!
 set r=##class(HolidayRush.LeadTime).AtRisk("2026-12-11") write r.%Size(),!
 ```
 
-That prints 6, 6 and 79: six suppliers scored, six with lead times, 79 purchase orders flagged, of which 22 are already overdue and 57 are not yet due. We ran this on an SCO CE instance that had never seen `setup.sh`; before the load it had no `HolidayRush` class, after it exactly these two.
+That prints 6, 6 and 79: six suppliers scored, six with lead times, 79 purchase orders flagged, of which 22 are already overdue and 57 are due today or later. We ran this on an SCO CE instance that had never seen `setup.sh`; before the load it had no `HolidayRush` class, after it exactly these two.
 
 ## Bonus Table
 
@@ -220,7 +220,7 @@ That prints 6, 6 and 79: six suppliers scored, six with lead times, 79 purchase 
 |---|---|---|
 | Build Your Own Dataset | [`dataset/humidity_LOC-WARE-001.csv`](https://github.com/vigohan95/holiday-rush-sco/blob/main/dataset/humidity_LOC-WARE-001.csv): 1,776 hourly humidity, dew point and temperature readings for the warehouse coordinates, shifted onto the contest calendar, rebuilt by [`dataset/build_humidity_replay.py`](https://github.com/vigohan95/holiday-rush-sco/blob/main/dataset/build_humidity_replay.py) (Open-Meteo, CC BY 4.0, see [dataset/NOTICE.md](https://github.com/vigohan95/holiday-rush-sco/blob/main/dataset/NOTICE.md)). `setup.sh` loads it in its checks (with `SKIP_CHECKS=1`, load it with the first command of step 3 in *Check the four tasks yourself*) and the humidity rule runs on it: step 3 of *Check the four tasks yourself* opens the 12-18 humidity alert from it, and the BI weekly humidity chart is built from it. | + |
 | Business Intelligence Visualization | [`bi/HolidayRush.pbip`](https://github.com/vigohan95/holiday-rush-sco/blob/main/bi/HolidayRush.pbip): a Power BI Desktop report on the SCO data through the HolidayRush REST API. Click a supplier to get the POs to chase; click a verdict to get the orders to pack. Screenshots: [Suppliers](docs/powerbi-suppliers.png), [Late orders](docs/powerbi-late-orders.png); how to refresh it is under *Power BI report* in [Where to look](#where-to-look). | + |
-| Embedded Python | [`src/HolidayRush/LeadTime.cls`](https://github.com/vigohan95/holiday-rush-sco/blob/main/src/HolidayRush/LeadTime.cls): `BySupplierJSON` is a `[Language = python]` method that computes supplier lead times from purchase orders and shipment receipts. Try it: `curl -u sam:holiday "http://localhost:52773/holidayrush/api/supplier/leadtimes?asOf=2026-12-11"` (6 suppliers, 1,667 receipts, p90 8-9 days). `AtRiskJSON` uses those p90s to flag open POs whose p90 benchmark is past the promise (57 not yet due on 12-11), which feeds the supplier issues and the dashboard. [`setup/check_supplier.py`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/check_supplier.py) compares both with a CSV-only reference on 5 dates. [`src/HolidayRush/LateOrders.cls`](https://github.com/vigohan95/holiday-rush-sco/blob/main/src/HolidayRush/LateOrders.cls): `DecideJSON` gives each late sales order its verdict, checked order by order by [`setup/check_late_orders.py`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/check_late_orders.py). | + |
+| Embedded Python | [`src/HolidayRush/LeadTime.cls`](https://github.com/vigohan95/holiday-rush-sco/blob/main/src/HolidayRush/LeadTime.cls): `BySupplierJSON` is a `[Language = python]` method that computes supplier lead times from purchase orders and shipment receipts. Try it: `curl -u sam:holiday "http://localhost:52773/holidayrush/api/supplier/leadtimes?asOf=2026-12-11"` (6 suppliers, 1,667 receipts, p90 8-9 days). `AtRiskJSON` uses those p90s to flag open POs whose p90 benchmark is past the promise (57 due on 12-11 or later), which feeds the supplier issues and the dashboard. [`setup/check_supplier.py`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/check_supplier.py) compares both with a CSV-only reference on 5 dates. [`src/HolidayRush/LateOrders.cls`](https://github.com/vigohan95/holiday-rush-sco/blob/main/src/HolidayRush/LateOrders.cls): `DecideJSON` gives each late sales order its verdict, checked order by order by [`setup/check_late_orders.py`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/check_late_orders.py). | + |
 | Docker Container Usage | `sh setup/setup.sh` ([`setup/setup.sh`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/setup.sh)) starts SCO from the official [Community Edition compose](https://github.com/intersystems-community/sco-community-setup-example) with [`setup/compose.local.yml`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/compose.local.yml) layered on top, installs this app into it, and checks it; *Check the four tasks yourself* has the commands for each warehouse task. | + |
 | IPM Package Deployment | | |
 | Online Demo | | |
