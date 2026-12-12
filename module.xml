@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Export generator="Cache" version="25">
+  <Document name="holiday-rush-supplier-risk.ZPM">
+    <Module>
+      <Name>holiday-rush-supplier-risk</Name>
+      <Version>1.0.4</Version>
+      <Description>Supplier on-time scorecard, lead times and purchase order risk for Supply Chain Orchestrator.</Description>
+      <Keywords>supply chain,SCO,supplier,lead time</Keywords>
+      <Packaging>module</Packaging>
+      <SourcesRoot>src</SourcesRoot>
+      <Resource Name="HolidayRush.SupplierKpi.CLS"/>
+      <Resource Name="HolidayRush.LeadTime.CLS"/>
+    </Module>
+  </Document>
+</Export>
