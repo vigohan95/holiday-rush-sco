@@ -2,7 +2,7 @@
 table 'PO Risk'
 	lineageTag: d6f72f4e-5b7b-57c7-98d2-2865a487d53c
 
-	/// Not yet due, but the supplier's p90 lead time says they will miss the promise.
+	/// Due today or later, but the supplier's p90 lead time says they will miss the promise.
 	measure 'POs At Risk' = CALCULATE ( COUNTROWS ( 'PO Risk' ), 'PO Risk'[Already Late] = FALSE () )
 		formatString: 0
 		lineageTag: a1653f1a-45a7-529b-9ecf-06bc66ecf2ec

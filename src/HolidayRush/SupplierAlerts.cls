@@ -17,7 +17,7 @@ Parameter THRESHOLD = 80;
 /// ...or when at least this many loads are past their promise and still in transit.
 Parameter OVERDUEMIN = 1;
 
-/// ...or when at least this many open POs, not yet due, have placed date + the supplier's p90 lead time after their promise.
+/// ...or when at least this many open POs due today or later have placed date + the supplier's p90 lead time after their promise.
 Parameter RISKMIN = 1;
 
 /// Returns {"asOf","threshold","opened","refreshed","held","closed","open":[issues]}.

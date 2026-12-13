@@ -153,7 +153,7 @@ def p90_risk(placed, promised, p90, n, min_n=MIN_SAMPLES):
 
 
 def po_risk(dataset, as_of=date(2026, 12, 11)):
-    """Open purchase orders that need a look: not yet due with the supplier's p90 benchmark past the
+    """Open purchase orders that need a look: due today or later with the supplier's p90 benchmark past the
     promise, or already past the promise (listed whatever the p90 said, marked alreadyLate).
 
     The reference for HolidayRush.LeadTime.AtRiskJSON. Open as of as_of: placed on or before it
@@ -193,7 +193,7 @@ def po_risk(dataset, as_of=date(2026, 12, 11)):
                        f"placed {placed} + p90 {p90}d (n={n}) = benchmark {bench}, {r['daysOver']}d after the promise {promised}")
         out.append({"po": po["ID"], "supplier": po["SupplierId"], "promiseFrom": src,
                     "alreadyLate": past > 0, "daysPastPromise": past, "value": _r(float(po["OrderValue"] or 0), 2), **r})
-    # not yet due first (the ones a call can still save), worst margin first; then the overdue, oldest first
+    # due today or later first (the ones a call can still save), worst margin first; then the overdue, oldest first
     out.sort(key=lambda r: (r["alreadyLate"], -(r["daysPastPromise"] or r["daysOver"]), r["supplier"], r["po"]))
     return out
 

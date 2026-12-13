@@ -106,7 +106,7 @@ def main():
     same("revenue by product", {p["item"]: p["revenue"] for p in d["sales"]["byProduct"]},
          {k: round(v, 2) for k, v in ref["byProduct"].items()})
     pr = d["poRisk"]
-    same("not-yet-due POs at p90 risk (count, already late, value, worst 5)", (pr["count"], pr["alreadyLate"], pr["value"], [r["po"] for r in pr["worst"]]), ref["poRisk"])
+    same("POs due today or later at p90 risk (count, already late, value, worst 5)", (pr["count"], pr["alreadyLate"], pr["value"], [r["po"] for r in pr["worst"]]), ref["poRisk"])
     damp = kpi.get("HolidayRushDampHours", {})
     print(f"   live damp-hours KPI: {damp.get('raw')} of {damp.get('base')}" if "error" not in damp else f"   live damp-hours KPI not available yet: {damp.get('error')}")
     lp = d["weather"].get("lastPull") or {}

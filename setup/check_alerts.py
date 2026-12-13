@@ -49,7 +49,7 @@ def expected(card, threshold, overdue_min, risk=None, risk_min=1, unshipped=None
 
 
 def risk_on(api, as_of, unshipped=False):
-    """Per supplier: open POs not yet due whose p90 benchmark is past the promise,
+    """Per supplier: open POs due today or later whose p90 benchmark is past the promise,
     or with unshipped=True, open POs past their promise that no truck carries yet."""
     out = {}
     for p in api.call("GET", f"/holidayrush/api/supplier/porisk?asOf={as_of}")["pos"]:
@@ -86,7 +86,7 @@ def main():
     check("one issue per supplier, not per late load", len(api.ours()) == len(want),
           f"{len(api.ours())} issues for {late_loads} late loads (SCO's stock KPI issues: one per load)")
 
-    # each issue names how many of its not-yet-due POs are at p90 risk (same count as /supplier/porisk)
+    # each issue names how many of its POs due today or later are at p90 risk (same count as /supplier/porisk)
     desc = {r["impactedObjectId"]: r.get("description", "") for r in api.ours()}
     miss = [s for s in want if risk.get(s) and f"{risk[s]} POs at p90 risk" not in desc.get(s, "")]
     check("issues carry the p90 risk count", not miss, f"{sum(risk.values())} POs flagged across {len(risk)} suppliers; missing in {miss}")

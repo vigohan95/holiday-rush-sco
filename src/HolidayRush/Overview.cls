@@ -130,7 +130,7 @@ ClassMethod Sales(asOf As %String) As %DynamicObject
     quit out
 }
 
-/// Open POs not yet due whose p90 benchmark is past the promise (count, value, worst 5),
+/// Open POs due today or later whose p90 benchmark is past the promise (count, value, worst 5),
 /// plus how many open POs are already past their promise (kept in the JSON, not on the card: the in-transit
 /// ones are the scorecard's overdue loads, so showing both would count them twice).
 ClassMethod PoRisk(asOf As %String) As %DynamicObject

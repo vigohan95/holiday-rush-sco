@@ -45,8 +45,8 @@ ClassMethod BySupplier(asOf As %String) As %DynamicArray
     quit [].%FromJSON(..BySupplierJSON(asOf))
 }
 
-/// Open purchase orders that need a look: not yet due with placed + the supplier's p90 lead time past the promise,
-/// or already past the promise whatever the p90 said (alreadyLate). Not yet due first, worst margin first.
+/// Open purchase orders that need a look: due today or later with placed + the supplier's p90 lead time past the promise,
+/// or already past the promise whatever the p90 said (alreadyLate). Those due today or later first, worst margin first.
 /// Open: placed on or before asOf, nothing it rode on arrived by then. The promise is the earliest
 /// committedTimeOfArrival of its shipments already on the road by asOf, else the PO's requestedDeliveryDate.
 /// The p90 call needs at least minN receipts for the supplier.
@@ -85,7 +85,7 @@ for po, sup, placed, requested, value in iris.sql.exec(
     bench = placed + datetime.timedelta(days=st["p90Days"]) if st and n >= int(minN) else None
     over = (bench - promised).days if bench else None
     past = max((cutoff - promised).days, 0)
-    # not yet due: listed only when the p90 benchmark is past the promise; already overdue: always listed
+    # due today or later: listed only when the p90 benchmark is past the promise; already overdue: always listed
     if not past and not (over and over > 0):
         continue
     # an overdue PO is a fact, not a p90 risk; "requested" means no truck is on the road yet
