@@ -186,16 +186,22 @@ Lead time here is order-to-receipt: one sample per purchase order per shipment t
 
 `holiday-rush-supplier-risk` is in the community registry ([`module.xml`](https://github.com/vigohan95/holiday-rush-sco/blob/main/module.xml)). It installs two classes, `HolidayRush.SupplierKpi` and `HolidayRush.LeadTime`, for an SCO instance that wants the supplier scorecard, lead times and PO risk without the rest. They read SCO's own tables and use Embedded Python. Nothing else comes with them: no users, no web application, no data, no dashboard.
 
-SCO Community Edition 2026.1-1.7.3 ships without IPM. On a fresh instance, the IPM 0.10.11 installer failed in `SC` with `ERROR #5770: Object open failed because 'Name' key value of 'zpm' was not found`. The image still had a `%IPM.*` routine mapping from `SC` to IRISSYS. After we removed the stale routine mapping, the installer succeeded on four fresh instances. We verified the registry package against the contest data and repeated the checks after a container restart.
+SCO Community Edition 2026.1-1.7.3 ships without IPM. On a fresh instance, the IPM 0.10.11 installer failed in `SC` with `ERROR #5770: Object open failed because 'Name' key value of 'zpm' was not found`. The image still had a `%IPM.*` routine mapping from `SC` to IRISSYS. After we removed the stale routine mapping, the installer succeeded on four fresh instances.
 
-Get the SCO container id from the directory you started SCO in. With the official compose that is `C=$(docker compose ps -q sco)`; if `setup.sh` started it, run this from the root of this repository:
+Versions: the community registry serves 1.0.4 today, and that is the version we checked on an empty volume (6, 6 and 79 below; 22, 5 and 52 for the split). 1.0.5 changes these install notes and rewords three comments in `LeadTime`; the code of both classes is the same as in 1.0.4. It has been sent for review and will replace 1.0.4 in the registry once approved.
+
+Get the SCO container id. Pick one of these, in the directory you started SCO from:
+
+- you started SCO with the official compose: `C=$(docker compose ps -q sco)` (add the same `-p` or `-f` options you started it with)
+- `setup.sh` started it, from the root of this repository: `C=$(docker compose -f .sco-ce/docker-compose.yml -f setup/compose.local.yml ps -q sco)`
+
+Then open an IRIS terminal in `SC`:
 
 ```sh
-C=$(docker compose -f .sco-ce/docker-compose.yml -f setup/compose.local.yml ps -q sco)
-docker exec -it "$C" iris session IRIS
+docker exec -it "$C" iris session IRIS -U SC
 ```
 
-Log in as an administrator with `%All`. If IPM already works in your `SC` namespace, run `zpm "repo -list"`; add the community registry (the `repo -r` line below) only if it is not listed, then go to the `zpm "install` line.
+Log in as an administrator with `%All`. If IPM already works in `SC`, run `zpm "repo -list"` there and check that `https://pm.community.intersystems.com/` is listed. If it is missing, add it with the `repo -r` command below. Skip the mapping check and the IPM installer, and run `zpm "install holiday-rush-supplier-risk"`.
 
 Otherwise check for the old mapping first. This prints 1 when it is there:
 
@@ -220,12 +226,13 @@ zpm "install holiday-rush-supplier-risk"
 zpm "list"
 ```
 
-`zpm "list"` should show `holiday-rush-supplier-risk 1.0.5`. The module brings no data. Load the contest data from the root of a clone of this repository (`load_dataset.py` compiles its own `HolidayRush.Loader` class from `src/` for the load; without it the three calls below return 0):
+`zpm "list"` shows `holiday-rush-supplier-risk` and the version the registry gave you. The module brings no data, and on an empty SCO instance the three calls below return 0 until the contest data is loaded. Type `halt` to get back to the same shell (so `C` is still set), then from the root of a clone of this repository (`load_dataset.py` compiles its own `HolidayRush.Loader` class from `src/` for the load):
 
 ```sh
-git clone https://github.com/isc-chlangle/sc-developer-contest-setup.git .contest-data
+[ -d .contest-data/.git ] || git clone https://github.com/isc-chlangle/sc-developer-contest-setup.git .contest-data
 git -C .contest-data checkout 90f15b90705043aab2cd79092db925acc3604a62
 python3 setup/load_dataset.py --dataset .contest-data/dataset --container "$C"
+docker exec -it "$C" iris session IRIS -U SC
 ```
 
 Then in `SC`:
@@ -246,7 +253,7 @@ That prints 6, 6 and 79: six suppliers scored, six with lead times, 79 purchase 
 | Business Intelligence Visualization | [`bi/HolidayRush.pbip`](https://github.com/vigohan95/holiday-rush-sco/blob/main/bi/HolidayRush.pbip): a Power BI Desktop report on the SCO data through the HolidayRush REST API. Click a supplier to get the POs to chase; click a verdict to get the orders to pack. Screenshots: [Suppliers](docs/powerbi-suppliers.png), [Late orders](docs/powerbi-late-orders.png); how to refresh it is under *Power BI report* in [Where to look](#where-to-look). | + |
 | Embedded Python | [`src/HolidayRush/LeadTime.cls`](https://github.com/vigohan95/holiday-rush-sco/blob/main/src/HolidayRush/LeadTime.cls): `BySupplierJSON` is a `[Language = python]` method that computes supplier lead times from purchase orders and shipment receipts. Try it: `curl -u sam:holiday "http://localhost:52773/holidayrush/api/supplier/leadtimes?asOf=2026-12-11"` (6 suppliers, 1,667 receipts, p90 8-9 days). `AtRiskJSON` uses those p90s to flag open POs whose p90 benchmark is past the promise (57 due on 12-11 or later), which feeds the supplier issues and the dashboard. [`setup/check_supplier.py`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/check_supplier.py) compares both with a CSV-only reference on 5 dates. [`src/HolidayRush/LateOrders.cls`](https://github.com/vigohan95/holiday-rush-sco/blob/main/src/HolidayRush/LateOrders.cls): `DecideJSON` gives each late sales order its verdict, checked order by order by [`setup/check_late_orders.py`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/check_late_orders.py). | + |
 | Docker Container Usage | `sh setup/setup.sh` ([`setup/setup.sh`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/setup.sh)) starts SCO from the official [Community Edition compose](https://github.com/intersystems-community/sco-community-setup-example) with [`setup/compose.local.yml`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/compose.local.yml) layered on top, installs this app into it, and checks it; *Check the four tasks yourself* has the commands for each warehouse task. | + |
-| IPM Package Deployment | In the SC namespace, `zpm "install holiday-rush-supplier-risk"` installs version 1.0.5 from the community registry ([manifest](https://github.com/vigohan95/holiday-rush-sco/blob/main/module.xml)); `zpm "list"` shows it. With the contest data loaded, [these three calls](https://github.com/vigohan95/holiday-rush-sco#supplier-risk-as-an-ipm-module) return 6 suppliers scored, 6 with lead times and 79 flagged purchase orders. | + |
+| IPM Package Deployment | In the SC namespace, `zpm "install holiday-rush-supplier-risk"` installs the module from the community registry ([manifest](https://github.com/vigohan95/holiday-rush-sco/blob/main/module.xml)); `zpm "list"` shows the installed version. The registry serves 1.0.4 today, and we checked 1.0.4 on an empty volume: with the contest data loaded, [these three calls](https://github.com/vigohan95/holiday-rush-sco#supplier-risk-as-an-ipm-module) return 6 suppliers scored, 6 with lead times and 79 flagged purchase orders (22 overdue, 5 due today, 52 later). 1.0.5 changes only the install notes and three comments, and has been sent for review. | + |
 | Online Demo | | |
 | Implement an InterSystems Community Idea | | |
 | Find a Bug in Supply Chain Orchestrator | [sco-bug-reports#52](https://github.com/intersystems-community/sco-bug-reports/issues/52): `KpiApiImpl.GetKpiValue` zwrites `%request` to the current device when called directly. We hit it building the dashboard tiles; [`src/HolidayRush/Overview.cls`](https://github.com/vigohan95/holiday-rush-sco/blob/main/src/HolidayRush/Overview.cls) sends the device to `/dev/null` around the call. [sco-bug-reports#53](https://github.com/intersystems-community/sco-bug-reports/issues/53): a Data API `PUT` to a uid written in another letter case rewrites the stored uid. Found while testing mixed-case ids ([`setup/check_mixed_case.py`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/check_mixed_case.py)); the scorecard and PO risk output stay the same with a supplier uid rewritten that way. | + |

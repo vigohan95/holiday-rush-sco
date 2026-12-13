@@ -257,19 +257,17 @@ anywhere still lands back in SC.
 
 ## IPM module from a clone (2026-12-12)
 
-Before the package was in the community registry, we loaded it from a clone: `zpm "load"` on a directory that holds `module.xml` and `src/`. Use a new, empty directory in the container; copying into an old one can leave stale files. Get `C` and do the IPM setup (mapping check, IPM installer) as in [Supplier risk as an IPM module](https://github.com/vigohan95/holiday-rush-sco#supplier-risk-as-an-ipm-module) in the README, then load instead of install:
+Before the package was in the community registry, we loaded it from a clone: `zpm "load"` on a directory that holds `module.xml` and `src/`. Use a new, empty directory in the container; copying into an old one can leave stale files. Get `C` and do the IPM setup as in [Supplier risk as an IPM module](https://github.com/vigohan95/holiday-rush-sco#supplier-risk-as-an-ipm-module) in the README: the mapping check and the IPM installer. Stop after the installer succeeds, before the registry install command, and type `halt` to get back to the same shell. Then, from the root of this repository, with the same `C` (`mkdir` fails if the directory is already there; pick a new name then):
 
 ```sh
-C=$(docker compose -f .sco-ce/docker-compose.yml -f setup/compose.local.yml ps -q sco)
-docker exec "$C" mkdir -p /tmp/holiday-rush
+docker exec "$C" mkdir /tmp/holiday-rush
 docker cp module.xml "$C":/tmp/holiday-rush/
 docker cp src "$C":/tmp/holiday-rush/
-docker exec -it "$C" iris session IRIS
+docker exec -it "$C" iris session IRIS -U SC
 ```
 
 ```objectscript
-zn "SC"
 zpm "load /tmp/holiday-rush"
 ```
 
-On two fresh instances that gave the same 6, 6 and 79 as the registry install. Without the mapping fix the installer stopped with #5770 and nothing loaded.
+On two fresh instances, after loading the contest data, that gave the same 6, 6 and 79 as the registry install. Without the mapping fix the installer stopped with #5770 and nothing loaded.
