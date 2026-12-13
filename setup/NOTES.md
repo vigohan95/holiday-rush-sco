@@ -254,3 +254,25 @@ that is running it). The session is three lines: take the lock; compile the inst
 lock go and print `INSTEND <run> ok=1` only if Run returned 1 and the session is back in SC; halt. Any line
 that fails prints no INSTEND and the host fails. The %SYS steps switch with `new $namespace`, so a throw
 anywhere still lands back in SC.
+
+## IPM module from a clone (2026-12-12)
+
+Before the package was in the community registry, we loaded it from a clone. Same fix for the old `%IPM.*` mapping, then `zpm "load"` on a directory that holds `module.xml` and `src/`. Use a new, empty directory in the container; copying into an old one can leave stale files.
+
+```sh
+C=sco-ce-sco-1
+docker exec "$C" mkdir -p /tmp/holiday-rush
+docker cp module.xml "$C":/tmp/holiday-rush/
+docker cp src "$C":/tmp/holiday-rush/
+docker exec -it "$C" iris session IRIS
+```
+
+```objectscript
+zn "%SYS"
+write ##class(Config.MapRoutines).Delete("SC","%IPM.*"),!
+zn "SC"
+s version="0.10.11" s r=##class(%Net.HttpRequest).%New(),r.Server="pm.community.intersystems.com",r.SSLConfiguration="ISC.FeatureTracker.SSL.Config" d r.Get("/packages/zpm/"_version_"/installer"),$system.OBJ.LoadStream(r.HttpResponse.Data,"c")
+zpm "load /tmp/holiday-rush"
+```
+
+On two fresh instances that gave the same 6, 6 and 79 as the registry install. Without the mapping fix the installer stopped with #5770 and nothing loaded.

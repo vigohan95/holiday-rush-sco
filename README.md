@@ -162,8 +162,8 @@ All under `/holidayrush/api`, basic auth, JSON. Dates are `YYYY-MM-DD`; humidity
 | `GET /lot/plan?asOf=&location=` | next lot for every item |
 | `GET /supplier/scorecard?asOf=` | per supplier: on-time %, last 14 days, days late, overdue in transit, POs and value affected |
 | `GET /supplier/leadtimes?asOf=` | per supplier: days from PO placed to received (count, mean, median, p90, max); computed by an Embedded Python method, `HolidayRush.LeadTime` |
-| `GET /supplier/porisk?asOf=` | open POs (nothing received yet) where placed date + that supplier's historical p90 lead time lands after the promise: tail risk worth a call, not a forecast. Not-yet-due ones first; every open PO already past its promise is listed after them as `alreadyLate`, whatever the p90 said (promise = the shipment's committed arrival once on the road, else the PO's requested date; needs 5+ receipts). Each row carries n and the reason. Embedded Python, `HolidayRush.LeadTime.AtRiskJSON` |
-| `POST /supplier/alerts?asOf=&threshold=&overdueMin=&riskMin=` / `GET /supplier/alerts` | run / list supplier issues; a supplier also gets one when `riskMin` (default 1) of its not-yet-due POs are at p90 risk, or when a PO is past its promise with no truck on the road. An issue raised by p90 risk alone closes only after two clean runs in a row. Only the snapshot date writes issues; any other `asOf` is a dry run that reports what it would do |
+| `GET /supplier/porisk?asOf=` | open POs (nothing received yet) where placed date + that supplier's historical p90 lead time lands after the promise: tail risk worth a call, not a forecast. Those due today or later come first; every open PO already past its promise is listed after them as `alreadyLate`, whatever the p90 said (promise = the shipment's committed arrival once on the road, else the PO's requested date; needs 5+ receipts). Each row carries n and the reason. Embedded Python, `HolidayRush.LeadTime.AtRiskJSON` |
+| `POST /supplier/alerts?asOf=&threshold=&overdueMin=&riskMin=` / `GET /supplier/alerts` | run / list supplier issues; a supplier also gets one when `riskMin` (default 1) of its POs due today or later are at p90 risk, or when a PO is past its promise with no truck on the road. An issue raised by p90 risk alone closes only after two clean runs in a row. Only the snapshot date writes issues; any other `asOf` is a dry run that reports what it would do |
 | `POST /humidity/fetch?location=` | pull NWS now (the production does this hourly) |
 | `POST /humidity/readings` (CSV body) / `GET /humidity/readings?feed=&from=&to=` | load / read readings |
 | `POST /humidity/alerts?asOf=&feed=&basis=&limit=&minHours=&horizon=&zoneC=` / `GET /humidity/alerts?feed=` | run / list humidity issues |
@@ -184,27 +184,24 @@ Lead time here is order-to-receipt: one sample per purchase order per shipment t
 
 ## Supplier risk as an IPM module
 
-[`module.xml`](https://github.com/vigohan95/holiday-rush-sco/blob/main/module.xml) packages two classes, `HolidayRush.SupplierKpi` and `HolidayRush.LeadTime`, for an SCO instance that wants the supplier scorecard, lead times and PO risk without the rest. They read SCO's own tables and use Embedded Python. Nothing else comes with them: no users, no web application, no data, no dashboard. The module is not in the community registry yet, so load it from a clone.
+`holiday-rush-supplier-risk` is in the community registry ([`module.xml`](https://github.com/vigohan95/holiday-rush-sco/blob/main/module.xml)). It installs two classes, `HolidayRush.SupplierKpi` and `HolidayRush.LeadTime`, for an SCO instance that wants the supplier scorecard, lead times and PO risk without the rest. They read SCO's own tables and use Embedded Python. Nothing else comes with them: no users, no web application, no data, no dashboard.
 
-SCO Community Edition 2026.1-1.7.3 ships without IPM. On a fresh instance the IPM 0.10.11 installer failed in `SC` with `ERROR #5770: Object open failed because 'Name' key value of 'zpm' was not found`. The image still had a `%IPM.*` routine mapping from `SC` to IRISSYS; removing it before installing IPM fixed that on two fresh instances. If IPM already works in your `SC` namespace, skip the first two lines of the terminal block. From the clone, copy the manifest and the sources into a new directory in the container (`docker ps` gives its name, put it in place of `<sco container>`):
+SCO Community Edition 2026.1-1.7.3 ships without IPM. On a fresh instance the IPM 0.10.11 installer failed in `SC` with `ERROR #5770: Object open failed because 'Name' key value of 'zpm' was not found`. The image still had a `%IPM.*` routine mapping from `SC` to IRISSYS; removing it before installing IPM fixed that on all four fresh instances we tried. Once installed, IPM 0.10.11 listed no registry, so the block adds the community one. If IPM already works in your `SC` namespace, start at the `zpm "install` line.
 
-```sh
-docker exec <sco container> mkdir /tmp/holiday-rush
-docker cp module.xml <sco container>:/tmp/holiday-rush/
-docker cp src <sco container>:/tmp/holiday-rush/
-```
-
-Then in an IRIS terminal (`docker exec -it <sco container> iris session IRIS`), as an administrator with `%All`. The second line should print 1; if it doesn't, stop there:
+Open an IRIS terminal in the SCO container as an administrator with `%All`: `docker exec -it sco-ce-sco-1 iris session IRIS` (`docker ps` shows what yours is called). The second line prints 1 when the old mapping is there; if it prints 0, skip the third. The third should print 1; if it prints anything else, stop there.
 
 ```objectscript
 zn "%SYS"
+write ##class(Config.MapRoutines).Exists("SC","%IPM.*"),!
 write ##class(Config.MapRoutines).Delete("SC","%IPM.*"),!
 zn "SC"
 s version="0.10.11" s r=##class(%Net.HttpRequest).%New(),r.Server="pm.community.intersystems.com",r.SSLConfiguration="ISC.FeatureTracker.SSL.Config" d r.Get("/packages/zpm/"_version_"/installer"),$system.OBJ.LoadStream(r.HttpResponse.Data,"c")
-zpm "load /tmp/holiday-rush"
+zpm "repo -r -n registry -url https://pm.community.intersystems.com/ -user """" -pass """""
+zpm "install holiday-rush-supplier-risk"
+zpm "list"
 ```
 
-With the contest dataset loaded (`python3 setup/load_dataset.py --dataset <dataset dir> --container <sco container>` from the clone), in the `SC` namespace:
+`zpm "list"` should show `holiday-rush-supplier-risk 1.0.4`. Load the contest data from a clone of this repository (`python3 setup/load_dataset.py --dataset path/to/contest/dataset --container sco-ce-sco-1`; it compiles its own `HolidayRush.Loader` class for the load), then in `SC`:
 
 ```objectscript
 set k=##class(HolidayRush.SupplierKpi).Scorecard("2026-12-11") write k.%Size(),!
@@ -212,7 +209,7 @@ set l=##class(HolidayRush.LeadTime).BySupplier("2026-12-11") write l.%Size(),!
 set r=##class(HolidayRush.LeadTime).AtRisk("2026-12-11") write r.%Size(),!
 ```
 
-That prints 6, 6 and 79: six suppliers scored, six with lead times, 79 purchase orders flagged, of which 22 are already overdue and 57 are due today or later. We ran this on an SCO CE instance that had never seen `setup.sh`; before the load it had no `HolidayRush` class, after it exactly these two.
+That prints 6, 6 and 79: six suppliers scored, six with lead times, 79 purchase orders flagged. Of the 79, 22 are already overdue, 5 are due today and 52 are due later. We ran this on an SCO CE instance that had never seen `setup.sh`: no `HolidayRush` class before the install, exactly these two after it, and the same numbers after a container restart. To load the module from a clone instead of the registry, see [IPM module from a clone](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/NOTES.md#ipm-module-from-a-clone-2026-12-12) in setup/NOTES.md.
 
 ## Bonus Table
 
@@ -222,7 +219,7 @@ That prints 6, 6 and 79: six suppliers scored, six with lead times, 79 purchase 
 | Business Intelligence Visualization | [`bi/HolidayRush.pbip`](https://github.com/vigohan95/holiday-rush-sco/blob/main/bi/HolidayRush.pbip): a Power BI Desktop report on the SCO data through the HolidayRush REST API. Click a supplier to get the POs to chase; click a verdict to get the orders to pack. Screenshots: [Suppliers](docs/powerbi-suppliers.png), [Late orders](docs/powerbi-late-orders.png); how to refresh it is under *Power BI report* in [Where to look](#where-to-look). | + |
 | Embedded Python | [`src/HolidayRush/LeadTime.cls`](https://github.com/vigohan95/holiday-rush-sco/blob/main/src/HolidayRush/LeadTime.cls): `BySupplierJSON` is a `[Language = python]` method that computes supplier lead times from purchase orders and shipment receipts. Try it: `curl -u sam:holiday "http://localhost:52773/holidayrush/api/supplier/leadtimes?asOf=2026-12-11"` (6 suppliers, 1,667 receipts, p90 8-9 days). `AtRiskJSON` uses those p90s to flag open POs whose p90 benchmark is past the promise (57 due on 12-11 or later), which feeds the supplier issues and the dashboard. [`setup/check_supplier.py`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/check_supplier.py) compares both with a CSV-only reference on 5 dates. [`src/HolidayRush/LateOrders.cls`](https://github.com/vigohan95/holiday-rush-sco/blob/main/src/HolidayRush/LateOrders.cls): `DecideJSON` gives each late sales order its verdict, checked order by order by [`setup/check_late_orders.py`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/check_late_orders.py). | + |
 | Docker Container Usage | `sh setup/setup.sh` ([`setup/setup.sh`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/setup.sh)) starts SCO from the official [Community Edition compose](https://github.com/intersystems-community/sco-community-setup-example) with [`setup/compose.local.yml`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/compose.local.yml) layered on top, installs this app into it, and checks it; *Check the four tasks yourself* has the commands for each warehouse task. | + |
-| IPM Package Deployment | | |
+| IPM Package Deployment | In the SC namespace, `zpm "install holiday-rush-supplier-risk"` installs version 1.0.4 from the community registry ([manifest](https://github.com/vigohan95/holiday-rush-sco/blob/main/module.xml)); `zpm "list"` shows it. With the contest data loaded, [these three calls](https://github.com/vigohan95/holiday-rush-sco#supplier-risk-as-an-ipm-module) return 6 suppliers scored, 6 with lead times and 79 flagged purchase orders. | + |
 | Online Demo | | |
 | Implement an InterSystems Community Idea | | |
 | Find a Bug in Supply Chain Orchestrator | [sco-bug-reports#52](https://github.com/intersystems-community/sco-bug-reports/issues/52): `KpiApiImpl.GetKpiValue` zwrites `%request` to the current device when called directly. We hit it building the dashboard tiles; [`src/HolidayRush/Overview.cls`](https://github.com/vigohan95/holiday-rush-sco/blob/main/src/HolidayRush/Overview.cls) sends the device to `/dev/null` around the call. [sco-bug-reports#53](https://github.com/intersystems-community/sco-bug-reports/issues/53): a Data API `PUT` to a uid written in another letter case rewrites the stored uid. Found while testing mixed-case ids ([`setup/check_mixed_case.py`](https://github.com/vigohan95/holiday-rush-sco/blob/main/setup/check_mixed_case.py)); the scorecard and PO risk output stay the same with a supplier uid rewritten that way. | + |
