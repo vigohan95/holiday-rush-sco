@@ -1,13 +1,13 @@
 # Holiday Rush: one warehouse, four answers
 
-**TL;DR.** An add-on for InterSystems Supply Chain Orchestrator (SCO) Community Edition that answers the four contest questions for warehouse `LOC-WARE-001`, as of the contest's "today", 2026-12-11:
+This add-on for InterSystems Supply Chain Orchestrator (SCO) Community Edition answers the four contest questions for warehouse `LOC-WARE-001`, as of the contest's "today", 2026-12-11:
 
 1. Supplier on-time rate: a cube, an SCO Business KPI, and one SCO issue per late supplier (6 issues, where SCO's stock KPI opens 673, one per late load).
 2. Which lot ships next: `GET /holidayrush/api/lot/next?item=PART006`, earliest expiry first, nothing within 21 days of expiry, and a reason when nothing ships.
 3. Humidity alerts: an Interoperability business service pulls the US National Weather Service every hour and opens one SCO issue per warehouse when damp air is coming, hours before it arrives.
 4. Dashboard: `http://localhost:52773/holidayrush/ui/dashboard.html`, one screen with three SCO Business KPIs, late sales orders, booked order value by product, the open HolidayRush issues, and the time of the last weather pull. An IRIS BI dashboard in the User Portal, installed with the code, shows the same 12-11 business snapshot. Its weekly humidity chart is built from the replayed readings, not the live pull, so those numbers differ from the tile; its open-issues table does include the live humidity issue when there is one. Each pivot supports drill-through to its shipments, lots, orders or readings.
 
-On top of the four: `GET /holidayrush/api/sales/late` gives each of the 93 late sales orders a verdict and a one-line reason: ship today, ship with another carrier, split, wait for parts, or nothing to pack because it is already on a truck. The dashboard lists them.
+On top of the four: `GET /holidayrush/api/sales/late` gives each of the 93 late sales orders a verdict and a brief reason: ship today, ship with another carrier, split, wait for parts, or nothing to pack because it is already on a truck. The dashboard lists them.
 
 Install: `sh setup/setup.sh` (Docker, git, python3, curl). The setup script checks the dashboard's business numbers against the contest CSVs (the live weather is reported, not checked).
 
@@ -201,7 +201,7 @@ Then open an IRIS terminal in `SC`:
 docker exec -it "$C" iris session IRIS -U SC
 ```
 
-Log in as an administrator with `%All`. If IPM already works in `SC`, run `zpm "repo -list"` there and check that `https://pm.community.intersystems.com/` is listed, enabled and available. If it is missing, add it with the `repo -r` command below. If it is listed but disabled or unavailable, fix that first and run `zpm "repo -list"` again. Skip the mapping check and the IPM installer, and run `zpm "install holiday-rush-supplier-risk"`.
+Log in as an administrator with `%All`. If IPM already works in `SC`, run `zpm "repo -list"` there and check that `https://pm.community.intersystems.com/` is listed, enabled and available. If the registry is missing, add it with the `repo -r` command below. If it is disabled or unavailable, resolve that first. Run `zpm "repo -list"` again and check that both Enabled and Available say Yes. Skip the mapping check and the IPM installer. Run `zpm "install holiday-rush-supplier-risk"`, then `zpm "list"`.
 
 Otherwise check for the old mapping first. This prints 1 when it is there:
 

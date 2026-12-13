@@ -6,7 +6,12 @@ Measured 2026-12-03 on Ubuntu 24.04 (WSL2), Docker 29.9.2, image
 
 1. `docker compose up` as-is: IRIS exits with `Cannot create target: /external/dur/`.
    Docker creates `./external` as root; IRIS runs as irisowner (uid 51773).
-   Fix: `mkdir -p external && chown 51773:51773 external` before the first `up`.
+   Fix, on a new empty `external` before the first `up` (a plain user can't chown, so run it as root in the image):
+
+       mkdir -p external &&
+       docker run --rm -u root --entrypoint chown -v "$PWD/external":/x \
+         containers.intersystems.com/intersystems/supplychainorchestrator-community:2026.1-1.7.3 51773:51773 /x
+
    Our setup script has to do this, judges start from a fresh clone.
 2. REST returns 401 for `superuser:SYS` and `_SYSTEM:SYS`: the shipped passwords are expired.
    Fix: in `%SYS`, `##class(Security.Users).UnExpireUserPasswords("*")`. After that
