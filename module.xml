@@ -3,7 +3,7 @@
   <Document name="holiday-rush-supplier-risk.ZPM">
     <Module>
       <Name>holiday-rush-supplier-risk</Name>
-      <Version>1.0.4</Version>
+      <Version>1.0.5</Version>
       <Description>Supplier on-time scorecard, lead times and purchase order risk for Supply Chain Orchestrator.</Description>
       <Keywords>supply chain,SCO,supplier,lead time</Keywords>
       <Packaging>module</Packaging>

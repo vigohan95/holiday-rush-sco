@@ -257,10 +257,10 @@ anywhere still lands back in SC.
 
 ## IPM module from a clone (2026-12-12)
 
-Before the package was in the community registry, we loaded it from a clone. Same fix for the old `%IPM.*` mapping, then `zpm "load"` on a directory that holds `module.xml` and `src/`. Use a new, empty directory in the container; copying into an old one can leave stale files.
+Before the package was in the community registry, we loaded it from a clone: `zpm "load"` on a directory that holds `module.xml` and `src/`. Use a new, empty directory in the container; copying into an old one can leave stale files. Get `C` and do the IPM setup (mapping check, IPM installer) as in [Supplier risk as an IPM module](https://github.com/vigohan95/holiday-rush-sco#supplier-risk-as-an-ipm-module) in the README, then load instead of install:
 
 ```sh
-C=sco-ce-sco-1
+C=$(docker compose -f .sco-ce/docker-compose.yml -f setup/compose.local.yml ps -q sco)
 docker exec "$C" mkdir -p /tmp/holiday-rush
 docker cp module.xml "$C":/tmp/holiday-rush/
 docker cp src "$C":/tmp/holiday-rush/
@@ -268,10 +268,7 @@ docker exec -it "$C" iris session IRIS
 ```
 
 ```objectscript
-zn "%SYS"
-write ##class(Config.MapRoutines).Delete("SC","%IPM.*"),!
 zn "SC"
-s version="0.10.11" s r=##class(%Net.HttpRequest).%New(),r.Server="pm.community.intersystems.com",r.SSLConfiguration="ISC.FeatureTracker.SSL.Config" d r.Get("/packages/zpm/"_version_"/installer"),$system.OBJ.LoadStream(r.HttpResponse.Data,"c")
 zpm "load /tmp/holiday-rush"
 ```
 
