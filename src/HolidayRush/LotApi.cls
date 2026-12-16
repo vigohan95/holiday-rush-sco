@@ -28,6 +28,7 @@ XData UrlMap [ XMLNamespace = "http://www.intersystems.com/urlmap" ]
 <Route Url="/humidity/alerts" Method="POST" Call="HumidityAlertRun"/>
 <Route Url="/humidity/alerts" Method="GET" Call="HumidityAlertList"/>
 <Route Url="/sales/late" Method="GET" Call="SalesLate"/>
+<Route Url="/sales/groups" Method="GET" Call="SalesGroups"/>
 <Route Url="/overview" Method="GET" Call="Overview"/>
 </Routes>
 }
@@ -101,6 +102,17 @@ ClassMethod SalesLate() As %Status
     set asOf = $select($get(%request.Data("asOf",1)) = "": ##class(HolidayRush.SupplierKpi).DefaultAsOf(), 1: ..AsOf())
     if asOf = "" quit ..Fail(400, "asOf must be YYYY-MM-DD")
     write ##class(HolidayRush.LateOrders).DecideJSON(asOf, ##class(HolidayRush.Overview).#WAREHOUSE)
+    quit $$$OK
+}
+
+/// GET /sales/groups?asOf=2026-12-11&limitKm=50 -> packable late orders grouped by ship-to stops within limitKm of each other (DP-I-134).
+ClassMethod SalesGroups() As %Status
+{
+    set asOf = $select($get(%request.Data("asOf",1)) = "": ##class(HolidayRush.SupplierKpi).DefaultAsOf(), 1: ..AsOf())
+    if asOf = "" quit ..Fail(400, "asOf must be YYYY-MM-DD")
+    set limit = $get(%request.Data("limitKm",1), 50)
+    if '$isvalidnum(limit, "", 0, 1000) quit ..Fail(400, "limitKm must be a number from 0 to 1000")
+    write ##class(HolidayRush.StopGroups).GroupJSON(asOf, ##class(HolidayRush.Overview).#WAREHOUSE, +limit)
     quit $$$OK
 }
 

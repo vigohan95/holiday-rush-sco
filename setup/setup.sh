@@ -82,6 +82,7 @@ if [ -z "$SKIP_CHECKS" ]; then
   python3 setup/kpis.py check --dataset "$DATA/dataset" --base "$BASE"
   python3 setup/check_overview.py --dataset "$DATA/dataset" --base "$BASE"
   python3 setup/check_late_orders.py --dataset "$DATA/dataset" --base "$BASE"
+  python3 setup/check_stop_groups.py --dataset "$DATA/dataset" --base "$BASE"
   python3 setup/check_roles.py --base "$BASE"
 fi
 # check_alerts closes what it opens; leave the demo with the alerts a normal run raises
