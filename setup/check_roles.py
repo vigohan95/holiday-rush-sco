@@ -16,7 +16,7 @@ REPLAY = os.path.join(HERE, "..", "dataset", "humidity_LOC-WARE-001.csv")
 
 READS = ["lot/next?item=PART006&asOf=2026-12-11", "lot/plan?asOf=2026-12-11",
          "supplier/scorecard?asOf=2026-12-11", "supplier/leadtimes?asOf=2026-12-11", "supplier/porisk?asOf=2026-12-11", "supplier/alerts", "humidity/readings?feed=replay",
-         "humidity/alerts", "sales/late?asOf=2026-12-11", "overview"]
+         "humidity/alerts", "sales/late?asOf=2026-12-11", "sales/groups?asOf=2026-12-11&limitKm=50", "overview"]
 WRITES = ["supplier/alerts?asOf=2026-12-11", "humidity/alerts?feed=replay", "humidity/fetch", "humidity/readings"]
 
 
