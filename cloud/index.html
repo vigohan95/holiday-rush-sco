@@ -27,7 +27,7 @@ a{color:#13625d}footer{margin:24px 0;font-size:14px;color:#456064}
 main>section{margin-top:44px;overflow-x:auto}main>section>p{margin:6px 0 12px;max-width:760px}
 #jump{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}#jump a{color:#fff}
 #start{background:white;border:1px solid #ccd7ce;border-top:4px solid #18615a;padding:20px 24px;margin:0 0 26px}
-#start p{margin:8px 0}#start a{display:block;margin:4px 0}
+#start:empty{display:none}#start p{margin:8px 0}#start a{display:block;margin:4px 0}
 #tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 26px}
 #tiles div{background:white;border:1px solid #ccd7ce;border-top:4px solid #ebb354;padding:12px 14px;font-size:14px}
 #tiles b{display:block;font:600 26px/1.2 Georgia,serif;font-variant-numeric:tabular-nums}
@@ -188,7 +188,7 @@ const blocks = {
     tile(n(d.issues.length),"Holiday Rush issues at build time: "+(d.issues.length-damp)+" supplier on Dec 11, "+damp+" humidity replay on Dec 15");
   }],
   supplier: ["/supplier/scorecard", (box,d)=>{
-    table(box,["Supplier","#On time","#Last 14 days","#Delivered","#Avg days late","#Overdue now","#POs hit","#PO value hit"],
+    table(box,["Supplier","#On time","#Promised in the last 14 days","#Delivered","#Avg days late","#Overdue now","#POs hit","#PO value hit"],
       d.suppliers.map(s=>Object.assign([s.name+" · "+s.supplier,pct(s.onTimePct),pct(s.recentOnTimePct),n(s.delivered),s.avgDaysLate,
         s.overdueInTransit,s.posAffected,usd(s.poValueAffected)],{bad:s.onTimePct!=="" && s.onTimePct<80})));
     add(box,"h3",d.open.length+" supplier issues opened in SCO at build time, one per supplier");
@@ -215,7 +215,7 @@ const blocks = {
       n(e.softGoods.units)+" units of "+e.softGoods.categories.toLowerCase()+" are on hand.");
   }],
   group: ["/sales/groups", (box,d)=>{
-    table(box,["Stops","#Widest gap","#Orders","#Units","#Pick lines","#Packed apart"],
+    table(box,["Stops","#Widest gap","#Orders","#Component units","#Pick lines","#Packed apart"],
       d.groups.map(g=>[g.stops.map(s=>d.cities[s]).join(", "),g.diameterKm.toFixed(1)+" km",g.orders.length,n(g.units),g.picks.length,apart(d,g)]));
   }]
 };
@@ -234,11 +234,11 @@ const ready = Promise.all(Object.entries(blocks).map(async ([id,[path,draw]])=>{
   const top = g && g.groups.find(x=>x.stops.length>1), box = $("start");
   if (!top || !v || !s || !h || !l) return;
   add(box,"h2","Start here: pack "+top.orders.length+" orders for "+top.stops.map(x=>g.cities[x]).join(" and ")+" together");
-  add(box,"p","The stops are "+top.diameterKm.toFixed(1)+" km apart. One pick list covers "+n(top.units)+" units in "+top.picks.length+
+  add(box,"p","The stops are "+top.diameterKm.toFixed(1)+" km apart. One pick list covers "+n(top.units)+" component units in "+top.picks.length+
     " lines. Packing each stop on its own takes "+apart(g,top)+" lines.");
   const link = (to,text) => add(box,"a",text).href = to;
-  link("#stops","See all "+g.groups.length+" shared pick lists");
-  link("#late",g.groups.reduce((sum,x)=>sum+x.orders.length,0)+" of "+v.sales.lateOrders+" late orders can be packed from stock on Dec 11");
+  link("#stops","Compare all "+g.groups.length+" stop groups");
+  link("#late","Stock covers all remaining items on "+g.groups.reduce((sum,x)=>sum+x.orders.length,0)+" of "+v.sales.lateOrders+" late orders on Dec 11");
   link("#suppliers","Worst supplier: "+s.suppliers[0].name+", "+pct(s.suppliers[0].onTimePct)+" of deliveries on time");
   link("#humidity","Damp air "+h.episode.startsInHours+" hours ahead on the replay clock, "+n(h.episode.softGoods.units)+" soft-goods units on hand");
   link("#lots","Which lot ships next for each of "+l.items+" items");
