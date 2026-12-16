@@ -9,7 +9,7 @@ FROM containers.intersystems.com/intersystems/supplychainorchestrator-community:
 COPY --from=stage --chown=51773:51773 /out/csv /tmp/hr-load-demo/
 COPY --from=stage --chown=51773:51773 /out/install.script /opt/desk/
 COPY --chown=51773:51773 src /opt/desk/src/
-COPY --chown=51773:51773 cloud/Desk.cls /opt/desk/
+COPY --chown=51773:51773 cloud/Desk.cls dataset/humidity_LOC-WARE-001.csv /opt/desk/
 COPY --chown=51773:51773 cloud/index.html /usr/irissys/csp/holidayrush/
 COPY --chown=51773:51773 cloud/httpd-local.conf /usr/irissys/httpd/conf/httpd-local.conf
 RUN iris start IRIS quietly \

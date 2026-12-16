@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Late orders | Holiday Rush SCO</title>
+<title>Sam's warehouse | Holiday Rush SCO</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;color:#173337;background:#f6f6f0;font:16px/1.45 system-ui,sans-serif}
@@ -24,29 +24,55 @@ button b{font-weight:700;font-variant-numeric:tabular-nums;margin-left:7px}
 article{background:white;align-self:start;padding:24px;border:1px solid #ccd7ce;border-top:4px solid #18615a;overflow-wrap:anywhere}
 article p{margin:9px 0}.detail{padding:7px 12px;border-left:3px solid #eabb66;background:#faf7ef;margin:6px 0}
 a{color:#13625d}footer{margin:24px 0;font-size:14px;color:#456064}
+main>section{margin-top:44px;overflow-x:auto}main>section>p{margin:6px 0 12px;max-width:760px}
+#jump{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}#jump a{color:#fff}
+#tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 26px}
+#tiles div{background:white;border:1px solid #ccd7ce;border-top:4px solid #ebb354;padding:12px 14px;font-size:14px}
+#tiles b{display:block;font:600 26px/1.2 Georgia,serif;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;background:white;border:1px solid #ccd7ce;font-size:15px}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid #e3e9e3;vertical-align:top}th{font-size:13px;background:#edf4ef}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tr.bad td{background:#faf7ef}
+#bars{display:flex;align-items:flex-end;gap:1px;height:120px;background:white;border:1px solid #ccd7ce;padding:8px;min-width:520px}
+#bars i{flex:1;background:#9eb1ac}#bars i.damp{background:#b4532a}#bars i.now{outline:2px solid #173337}
 @media(max-width:680px){#desk{grid-template-columns:1fr;gap:12px}#list{max-height:145px}article{padding:16px}nav button{font-size:14px;padding:8px}}
 </style>
 <header><div><small>HOLIDAY RUSH SCO &nbsp; / &nbsp; LOC-WARE-001</small>
 <h1>Which late orders can still ship?</h1>
-<label for="day">Warehouse date</label>
+<label for="day">Late-order date</label>
 <div class="bar"><select id="day">
 <option value="2026-12-11">Dec 11 · contest snapshot</option>
 <option value="2026-12-20">Dec 20 · what if we wait?</option>
 <option value="2026-12-08">Dec 8 · look back</option>
-</select><span id="hint"></span></div></div></header>
+</select><span id="hint"></span></div>
+<nav id="jump" aria-label="On this page"><a href="#late">Late orders</a><a href="#suppliers">Suppliers</a><a href="#lots">Next lot</a><a href="#humidity">Humidity</a><a href="#stops">Shared stops</a></nav></div></header>
 <main>
+<p>LOC-WARE-001 on Dec 11, 2026, the contest snapshot.</p>
+<div id="tiles" aria-label="Warehouse on Dec 11"></div>
+<h2 id="late">Late orders</h2>
 <p id="summary" role="status">Reading the late list…</p>
 <nav id="filters" aria-label="Packing decision"></nav>
 <div id="desk"><section><label for="query">Find an order or customer</label>
 <input id="query" type="search" placeholder="Order ID or customer" autocomplete="off">
 <div id="list" aria-label="Late orders"></div></section>
 <article id="order" aria-live="polite"></article></div>
-<footer>Read-only demo. SCO allocated stock to the oldest orders first, skipping lots with 21 days or less left. The list uses the contest files at build time. Changing the date replays those files and never books a shipment.</footer>
+<section><h2 id="suppliers">Which suppliers deliver on time?</h2>
+<p>Dec 11 snapshot. A delivery counts as on time if it arrives no later than eight hours after the promised time. Worst supplier first.</p>
+<div id="supplier"></div></section>
+<section><h2 id="lots">Which lot ships next?</h2>
+<p>Dec 11 snapshot. The earliest-expiring lot in stock with more than 21 days left. Each item links to the API answer.</p>
+<div id="lot"></div></section>
+<section><h2 id="humidity">Is damp air on the way?</h2>
+<p id="damp"></p><div id="bars" role="img" aria-label="Hourly humidity in the drafty zone"></div><div id="issue"></div>
+<p>Weather data by <a href="https://open-meteo.com/">Open-Meteo</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Historical readings were shifted forward 364 days. The chart estimates relative humidity in a 10 C warehouse zone from the outdoor dew point.</p></section>
+<section><h2 id="stops">Which packable late orders share a truck stop?</h2>
+<p>Dec 11 snapshot. Ship-to stops within 50 km of each other get one pick list.</p>
+<div id="group"></div></section>
+<footer>Read-only demo. SCO allocated stock to the oldest orders first, skipping lots with 21 days or less left. SCO worked the orders, suppliers, lots and stops out from the contest files when the image was built, and the humidity from the Open-Meteo replay. Changing the date replays the late list for that day and never books a shipment. The other blocks stay on Dec 11. Humidity replays recorded weather with the clock at Dec 15, 13:00 UTC.</footer>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const names = {all:"All",inTransit:"Already shipped",split:"Split",wait:"Wait",reroute:"Switch carrier",ship:"Ship"};
-const api = "/holidayrush/api/sales/late";
+const root = "/holidayrush/api", api = root+"/sales/late";
 let data, filter, selected, request = 0;
 function add(parent, tag, text, cls) {
   const el = document.createElement(tag);
@@ -132,6 +158,74 @@ async function load() {
     add($("summary"),"button","Try again").onclick=load;
   }
 }
+const n = v => Number(v).toLocaleString("en-US");
+const usd = v => "$"+Number(v).toLocaleString("en-US",{minimumFractionDigits:2});
+const pct = v => v === "" || v == null ? "n/a" : v+"%";
+function table(box, heads, rows) {
+  const t = add(box,"table",""), head = add(t,"tr","");
+  for (const h of heads) add(head,"th",h.replace("#",""),h[0]==="#" ? "n" : "");
+  for (const cells of rows) {
+    const tr = add(t,"tr","",cells.bad ? "bad" : "");
+    cells.forEach((c,i)=>{
+      const td = add(tr,"td",c.href ? "" : String(c),heads[i][0]==="#" ? "n" : "");
+      if (c.href) add(td,"a",c.text).href = c.href;
+    });
+  }
+}
+const blocks = {
+  tiles: ["/overview", (box,d)=>{
+    const tile = (big,small)=>{const t=add(box,"div","");add(t,"b",big);add(t,"span",small)};
+    tile(n(d.sales.lateOrders),"late orders, "+usd(d.sales.lateValue));
+    tile(d.lots.itemsShippable+" of "+d.lots.items,"items with a lot that can ship");
+    tile(n(d.lots.lots.Shippable),"lots that can ship");
+    tile(n(d.lots.lots.Within21Days+d.lots.lots.Expired),"lots expired or inside 21 days");
+    tile(n(d.poRisk.count),"open POs at risk at the supplier's 90th-percentile lead time");
+    const damp = d.issues.filter(i=>i.kpi.includes("Humidity")).length;
+    tile(n(d.issues.length),"Holiday Rush issues at build time: "+(d.issues.length-damp)+" supplier on Dec 11, "+damp+" humidity replay on Dec 15");
+  }],
+  supplier: ["/supplier/scorecard", (box,d)=>{
+    table(box,["Supplier","#On time","#Last 14 days","#Delivered","#Avg days late","#Overdue now","#POs hit","#PO value hit"],
+      d.suppliers.map(s=>Object.assign([s.name+" · "+s.supplier,pct(s.onTimePct),pct(s.recentOnTimePct),n(s.delivered),s.avgDaysLate,
+        s.overdueInTransit,s.posAffected,usd(s.poValueAffected)],{bad:s.onTimePct!=="" && s.onTimePct<80})));
+    add(box,"h3",d.open.length+" supplier issues opened in SCO at build time, one per supplier");
+    for (const i of d.open) add(box,"div",i.description,"detail");
+  }],
+  lot: ["/lot/plan", (box,d)=>{
+    table(box,["Item","Lot","#Units","Expires","#Days left"],d.plan.map(r=>{
+      const link = {text:r.item,href:root+"/lot/next?item="+encodeURIComponent(r.item)};
+      return r.lot ? [link,r.lot.lotId.slice(0,8),n(r.lot.quantity),r.lot.expires.slice(0,10),r.lot.daysLeft]
+        : Object.assign([link,"Nothing to ship: "+r.reason,"","",""],{bad:true});
+    }));
+  }],
+  issue: ["/humidity/alerts", (box,d)=>{
+    const e = d.episode, now = d.asOf.slice(0,13);
+    $("damp").textContent = "Replayed weather for the warehouse, clock at "+d.asOf+" UTC. Outdoor air is converted to what it reaches in a "+
+      d.rule.zoneC+" C drafty zone. "+d.rule.limit+"% or more for "+d.rule.minHours+" hours opens one SCO issue.";
+    for (const h of d.hours) {
+      const bar = add($("bars"),"i","",(h.rh>=d.rule.limit ? "damp" : "")+(h.at.slice(0,13)===now ? " now" : ""));
+      bar.style.height = h.rh+"%"; bar.title = h.at+" UTC · "+h.rh+"%";
+    }
+    add(box,"h3",d.open.length+" humidity issue opened in SCO at build time");
+    for (const i of d.open) add(box,"div",i.uid+" · "+i.description,"detail");
+    add(box,"p","Starts "+e.start+" UTC, "+e.startsInHours+" hours after the clock, lasts "+e.hours+" hours, peak "+e.peak+"%. "+
+      n(e.softGoods.units)+" units of "+e.softGoods.categories.toLowerCase()+" are on hand.");
+  }],
+  group: ["/sales/groups", (box,d)=>{
+    table(box,["Stops","#Widest gap","#Orders","#Units","#Pick lines"],
+      d.groups.map(g=>[g.stops.join(", "),g.diameterKm.toFixed(1)+" km",g.orders.length,n(g.units),g.picks.length]));
+  }]
+};
+const ready = Promise.all(Object.entries(blocks).map(async ([id,[path,draw]])=>{
+  const box = $(id);
+  try {
+    const r = await fetch(root+path,{credentials:"omit"});
+    if (!r.ok) throw Error();
+    draw(box, await r.json());
+  } catch {
+    box.replaceChildren();
+    add(box,"p","Could not read this block. Reload the page to try again.");
+  }
+}));
 $("query").oninput=()=>{selected=null;render()};
 $("day").onchange=load;
 load();
