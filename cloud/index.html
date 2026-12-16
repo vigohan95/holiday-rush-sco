@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Late orders | Holiday Rush SCO</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#173337;background:#f6f6f0;font:16px/1.45 system-ui,sans-serif}
+header{background:#123b3a;color:#fff;border-bottom:4px solid #ebb354}
+main,header>div{max-width:1120px;margin:auto;padding:24px 4%}
+h1,h2,h3,p{margin:0}h1{font:600 clamp(30px,5vw,48px)/1.25 Georgia,serif;margin:7px 0 18px}
+h2{font-size:23px}h3{font-size:17px;margin-top:18px}
+small,.id{font:13px/1.5 ui-monospace,monospace;letter-spacing:.035em}
+header small{color:#c0e1d6}select,input,button{font:inherit;color:inherit;padding:9px 12px;background:white;border:1px solid #9eb1ac;border-radius:5px}
+select{color:#173337;margin:0 10px 8px 0}label{display:block;font-size:14px;font-weight:600;margin:0 0 4px}
+nav,.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}nav{margin:12px 0 22px}
+button{cursor:pointer;text-align:left}button:hover{background:#edf4ef}
+button[aria-pressed=true]{background:#18615a;color:white;border-color:#18615a}
+button b{font-weight:700;font-variant-numeric:tabular-nums;margin-left:7px}
+#desk{display:grid;grid-template-columns: minmax(235px,34%) 1fr;gap:24px}
+#list{max-height:420px;overflow:auto;margin-top:12px}#list button{display:block;width:100%;margin-bottom:5px}
+#list span{display:block;font-size:14px}input{width:100%}
+article{background:white;align-self:start;padding:24px;border:1px solid #ccd7ce;border-top:4px solid #18615a;overflow-wrap:anywhere}
+article p{margin:9px 0}.detail{padding:7px 12px;border-left:3px solid #eabb66;background:#faf7ef;margin:6px 0}
+a{color:#13625d}footer{margin:24px 0;font-size:14px;color:#456064}
+@media(max-width:680px){#desk{grid-template-columns:1fr;gap:12px}#list{max-height:145px}article{padding:16px}nav button{font-size:14px;padding:8px}}
+</style>
+<header><div><small>HOLIDAY RUSH SCO &nbsp; / &nbsp; LOC-WARE-001</small>
+<h1>Which late orders can still ship?</h1>
+<label for="day">Warehouse date</label>
+<div class="bar"><select id="day">
+<option value="2026-12-11">Dec 11 · contest snapshot</option>
+<option value="2026-12-20">Dec 20 · what if we wait?</option>
+<option value="2026-12-08">Dec 8 · look back</option>
+</select><span id="hint"></span></div></div></header>
+<main>
+<p id="summary" role="status">Reading the late list…</p>
+<nav id="filters" aria-label="Packing decision"></nav>
+<div id="desk"><section><label for="query">Find an order or customer</label>
+<input id="query" type="search" placeholder="Order ID or customer" autocomplete="off">
+<div id="list" aria-label="Late orders"></div></section>
+<article id="order" aria-live="polite"></article></div>
+<footer>Read-only demo. SCO allocated stock to the oldest orders first, skipping lots with 21 days or less left. The list uses the contest files at build time. Changing the date replays those files and never books a shipment.</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const names = {all:"All",inTransit:"Already shipped",split:"Split",wait:"Wait",reroute:"Switch carrier",ship:"Ship"};
+const api = "/holidayrush/api/sales/late";
+let data, filter, selected, request = 0;
+function add(parent, tag, text, cls) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (cls) el.className = cls;
+  parent.append(el);
+  return el;
+}
+function explain(o) {
+  const box = $("order");
+  box.replaceChildren();
+  if (!o) {add(box,"p","No match. Clear the search or choose another decision.");return}
+  add(box,"small",o.order,"id");
+  add(box,"h2",names[o.verdict]+" · "+o.customer);
+  add(box,"p","Ship by "+o.shipBy+" · "+o.daysLate+" days late");
+  add(box,"p",o.reason);
+  for (const line of o.lines) {
+    add(box,"h3",line.item+" · "+line.shipped+" of "+line.ordered+" already shipped");
+    for (const p of line.picks || [])
+      add(box,"div","Pick "+p.quantity+" × "+p.part+" from lot "+p.lot.slice(0,8)+" · expires "+p.expires,"detail");
+    for (const s of line.short || []) {
+      const load = s.inbound;
+      const next = load ? "Check "+load.supplier+" · load "+load.shipment.slice(0,8)+" · ETA "+load.eta : "No inbound load listed.";
+      add(box,"div",s.part+" · need "+s.need+", available "+s.have+". "+next,"detail");
+    }
+  }
+  for (const s of o.shipments || [])
+    add(box,"p",s.carrier+" · "+s.shipment.slice(0,8)+" · "+(s.arrived ? "arrived" : "ETA "+(s.eta || "unknown")));
+  add(box,"a","Inspect this order as JSON").href = api+"?asOf="+data.asOf+"&order="+encodeURIComponent(o.order);
+}
+function render() {
+  const list = $("list"), nav = $("filters");
+  nav.replaceChildren(); list.replaceChildren();
+  if (!data) return;
+  for (const [key, label] of Object.entries(names)) {
+    const count = key==="all" ? data.lateOrders : data.counts[key];
+    if (!count) continue;
+    const b = add(nav,"button",label);
+    add(b,"b",String(count)); b.setAttribute("aria-pressed",String(key===filter));
+    b.onclick=()=>{filter=key;selected=null;list.scrollTop=0;render()};
+  }
+  const q = $("query").value.trim().toLowerCase();
+  const rows = data.orders.filter(o=>(filter==="all"||o.verdict===filter) && (o.order+" "+o.customer).toLowerCase().includes(q));
+  const active = rows.find(o=>o.order===selected) || rows[0];
+  for (const o of rows) {
+    const b = add(list,"button",o.order.slice(0,8)+" · "+o.customer);
+    add(b,"span",names[o.verdict]+" · due "+o.shipBy);
+    b.setAttribute("aria-pressed",String(o===active));
+    b.onclick=()=>{selected=o.order;const pos=list.scrollTop;render();list.scrollTop=pos};
+  }
+  explain(active);
+}
+async function load() {
+  const id=++request, day=$("day").value;
+  data=null; selected=null; $("query").value=""; $("order").replaceChildren();render();
+  $("hint").textContent={
+    "2026-12-11":"Check what already left on a truck.",
+    "2026-12-08":"Earlier cut of the contest files. Inventory remains fixed.",
+    "2026-12-20":"What if no new deliveries arrive?"
+  }[day];
+  $("summary").textContent="Reading the late list…";
+  try {
+    const r=await fetch(api+"?asOf="+day,{credentials:"omit"});
+    if (!r.ok) throw Error();
+    const d=await r.json();
+    if (id!==request) return;
+    const size={"2026-12-08":42,"2026-12-11":93,"2026-12-20":212}[day];
+    if (d.asOf!==day || d.orders.length!==size || d.lateOrders!==size ||
+        new Set(d.orders.map(o=>o.order)).size!==size) throw Error();
+    const counts={inTransit:0,split:0,wait:0,reroute:0,ship:0};
+    for(const o of d.orders) {
+      if(!Object.hasOwn(counts,o.verdict)) throw Error();
+      counts[o.verdict]++;
+    }
+    if (Object.keys(d.counts).length!==5 || Object.keys(counts).some(k=>counts[k]!==d.counts[k])) throw Error();
+    data=d;filter=d.counts.split?"split":"inTransit";
+    $("summary").textContent=d.lateOrders+" late orders · "+d.asOf;
+    render();
+  } catch {
+    if (id!==request) return;
+    data=null;render();$("order").replaceChildren();
+    $("summary").textContent="Could not verify the late list. ";
+    add($("summary"),"button","Try again").onclick=load;
+  }
+}
+$("query").oninput=()=>{selected=null;render()};
+$("day").onchange=load;
+load();
+</script>
+</html>
