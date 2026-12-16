@@ -93,8 +93,18 @@ ClassMethod Snapshots()
     set ^HolidayRushDesk("lots")={"asOf":(asOf),"location":(wh),"minDaysLeft":(##class(HolidayRush.LotApi).#MINDAYSLEFT),"items":(plan.%Size()),"shippable":(ok),"plan":(plan)}.%ToJSON()
 
     set raw=##class(HolidayRush.StopGroups).GroupJSON(asOf,wh,50)
-    if {}.%FromJSON(raw).groups.%Size()'=7 throw ##class(%Exception.General).%New("Bad stop groups")
-    set ^HolidayRushDesk("groups")=raw
+    set groups={}.%FromJSON(raw), groups.alone={}, groups.cities={}
+    if groups.groups.%Size()'=7 throw ##class(%Exception.General).%New("Bad stop groups")
+    // The same orders with every stop packed on its own, so the page can say what sharing a list saves.
+    set it={}.%FromJSON(##class(HolidayRush.StopGroups).GroupJSON(asOf,wh,0)).groups.%GetIterator()
+    while it.%GetNext(,.g) {
+        if g.stops.%Size()'=1 throw ##class(%Exception.General).%New("Two stops in one place")
+        set stop=g.stops.%Get(0)
+        set rs=##class(%SQL.Statement).%ExecDirect(,"SELECT city FROM SC_Data.Location WHERE uid = ?",stop)
+        if 'rs.%Next()||(rs.city="") throw ##class(%Exception.General).%New("No city for "_stop)
+        do groups.alone.%Set(stop,g.picks.%Size()), groups.cities.%Set(stop,rs.city)
+    }
+    set ^HolidayRushDesk("groups")=groups.%ToJSON()
 
     set view={"asOf":(asOf),"warehouse":(wh)}
     set view.lots=##class(HolidayRush.Overview).Lots(asOf), view.sales=##class(HolidayRush.Overview).Sales(asOf)
