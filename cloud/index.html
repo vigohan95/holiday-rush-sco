@@ -28,7 +28,8 @@ main>section{margin-top:44px;overflow-x:auto}main>section>p{margin:6px 0 12px;ma
 #jump{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}#jump a{color:#fff}
 #start{background:white;border:1px solid #ccd7ce;border-top:4px solid #18615a;padding:20px 24px;margin:0 0 26px}
 #start:empty{display:none}#start p{margin:8px 0}#start a{display:block;margin:4px 0}
-#start table{max-width:420px;margin:10px 0 14px}#start td,#start th{padding:3px 10px}
+#start details{margin:10px 0 4px}#start summary{cursor:pointer;color:#13625d}
+#start table{max-width:420px;margin:8px 0 6px}#start td,#start th{padding:3px 10px}
 #tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 26px}
 #tiles div{background:white;border:1px solid #ccd7ce;border-top:4px solid #ebb354;padding:12px 14px;font-size:14px}
 #tiles b{display:block;font:600 26px/1.2 Georgia,serif;font-variant-numeric:tabular-nums}
@@ -222,34 +223,40 @@ const blocks = {
       d.groups.map(g=>[g.stops.map(s=>d.cities[s]).join(", "),g.diameterKm.toFixed(1)+" km",g.orders.length,n(g.units),g.picks.length,apart(d,g)]));
   }]
 };
-async function block(id) {
-  const [path,draw] = blocks[id], box = $(id);
-  delete got[path];
-  try {
-    const r = await fetch(root+path,{credentials:"omit"});
-    if (!r.ok) throw Error();
-    const d = await r.json();
-    box.replaceChildren();
-    draw(box, d);
-    // only a block that drew in full feeds Start here
-    got[path] = d;
-  } catch {
-    box.replaceChildren();
-    add(add(box,"p","Could not read this block. "),"button","Try again").onclick = ()=>block(id).then(startHere);
-  }
+const reading = {};
+// One read per block at a time: a second Try again joins the read in flight instead of racing it.
+function block(id) {
+  if (!reading[id]) reading[id] = (async()=>{
+    const [path,draw] = blocks[id], box = $(id);
+    delete got[path];
+    try {
+      const r = await fetch(root+path,{credentials:"omit"});
+      if (!r.ok) throw Error();
+      const d = await r.json();
+      box.replaceChildren();
+      draw(box, d);
+      // only a block that drew in full feeds Start here
+      got[path] = d;
+    } catch {
+      delete got[path];
+      box.replaceChildren();
+      add(add(box,"p","Could not read this block. "),"button","Try again").onclick = ()=>block(id).then(startHere);
+    }
+  })().finally(()=>delete reading[id]);
+  return reading[id];
 }
 // Each line of Start here needs only its own blocks, so one failed read hides one line, not the whole box.
 function startHere() {
   const g = got["/sales/groups"], v = got["/overview"], s = got["/supplier/scorecard"], h = got["/humidity/alerts"], l = got["/lot/plan"];
-  const top = g && g.groups.find(x=>x.stops.length>1), box = $("start");
+  const top = g && g.groups.find(x=>x.stops.length>1), box = $("start"), ids = Object.keys(blocks);
   box.replaceChildren();
-  const missing = Object.keys(blocks).filter(id=>!got[blocks[id][0]]);
-  if (missing.length===Object.keys(blocks).length) return;
+  if (!ids.some(id=>got[blocks[id][0]])) return;
+  // a block still being read is not counted as failed
+  const failed = ids.filter(id=>!got[blocks[id][0]] && !reading[id]);
   if (top) {
     add(box,"h2","Start here: pack "+top.orders.length+" orders for "+top.stops.map(x=>g.cities[x]).join(" and ")+" together");
     add(box,"p","The stops are "+top.diameterKm.toFixed(1)+" km apart. One pick list covers "+n(top.units)+" component units in "+top.picks.length+
       " lines. Packing each stop on its own takes "+apart(g,top)+" lines.");
-    table(box,["Part","Lot","#Units"],top.picks.map(p=>[p.part,p.lot.slice(0,8),n(p.quantity)]));
   } else add(box,"h2","Start here");
   const link = (to,text) => add(box,"a",text).href = to;
   if (g) link("#stops","Compare all "+g.groups.length+" stop groups");
@@ -257,8 +264,14 @@ function startHere() {
   if (s) link("#suppliers","Worst supplier: "+s.suppliers[0].name+", "+pct(s.suppliers[0].onTimePct)+" of deliveries on time");
   if (h) link("#humidity","Damp air "+h.episode.startsInHours+" hours ahead on the replay clock, "+n(h.episode.softGoods.units)+" soft-goods units on hand");
   if (l) link("#lots","Which lot ships next for each of "+l.items+" items");
-  if (missing.length) add(add(box,"p",missing.length+" of "+Object.keys(blocks).length+" blocks could not be read. "),"button","Try again").onclick =
-    ()=>Promise.all(missing.map(block)).then(startHere);
+  // folded, so the four task answers above stay on the first screen
+  if (top) {
+    const more = add(box,"details","");
+    add(more,"summary","View all "+top.picks.length+" pick lines ("+n(top.units)+" units)");
+    table(more,["Part","Lot","#Units"],top.picks.map(p=>[p.part,p.lot.slice(0,8),n(p.quantity)]));
+  }
+  if (failed.length) add(add(box,"p",failed.length+" of "+ids.length+" blocks could not be read. "),"button","Try again").onclick =
+    ()=>Promise.all(failed.map(block)).then(startHere);
 }
 Promise.all(Object.keys(blocks).map(block)).then(startHere);
 $("query").oninput=()=>{selected=null;render()};
