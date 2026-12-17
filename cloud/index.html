@@ -28,6 +28,7 @@ main>section{margin-top:44px;overflow-x:auto}main>section>p{margin:6px 0 12px;ma
 #jump{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}#jump a{color:#fff}
 #start{background:white;border:1px solid #ccd7ce;border-top:4px solid #18615a;padding:20px 24px;margin:0 0 26px}
 #start:empty{display:none}#start p{margin:8px 0}#start a{display:block;margin:4px 0}
+#start table{max-width:420px;margin:10px 0 14px}#start td,#start th{padding:3px 10px}
 #tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 26px}
 #tiles div{background:white;border:1px solid #ccd7ce;border-top:4px solid #ebb354;padding:12px 14px;font-size:14px}
 #tiles b{display:block;font:600 26px/1.2 Georgia,serif;font-variant-numeric:tabular-nums}
@@ -46,9 +47,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}tr.bad td{backgroun
 <option value="2026-12-20">Dec 20 · what if we wait?</option>
 <option value="2026-12-08">Dec 8 · look back</option>
 </select><span id="hint"></span></div>
-<nav id="jump" aria-label="On this page"><a href="#late">Late orders</a><a href="#suppliers">Suppliers</a><a href="#lots">Next lot</a><a href="#humidity">Humidity</a><a href="#stops">Shared stops</a></nav></div></header>
+<nav id="jump" aria-label="On this page"><a href="#overview">Overview</a><a href="#late">Late orders</a><a href="#suppliers">Suppliers</a><a href="#lots">Next lot</a><a href="#humidity">Humidity</a><a href="#stops">Shared stops</a></nav></div></header>
 <main>
 <section id="start" aria-live="polite"></section>
+<h2 id="overview">Warehouse overview</h2>
 <p>LOC-WARE-001 on Dec 11, 2026, the contest snapshot.</p>
 <div id="tiles" aria-label="Warehouse on Dec 11"></div>
 <h2 id="late">Late orders</h2>
@@ -203,6 +205,7 @@ const blocks = {
   }],
   issue: ["/humidity/alerts", (box,d)=>{
     const e = d.episode, now = d.asOf.slice(0,13);
+    $("bars").replaceChildren();
     $("damp").textContent = "Replayed weather for the warehouse, clock at "+d.asOf+" UTC. Outdoor air is converted to what it reaches in a "+
       d.rule.zoneC+" C drafty zone. "+d.rule.limit+"% or more for "+d.rule.minHours+" hours opens one SCO issue.";
     for (const h of d.hours) {
@@ -219,30 +222,45 @@ const blocks = {
       d.groups.map(g=>[g.stops.map(s=>d.cities[s]).join(", "),g.diameterKm.toFixed(1)+" km",g.orders.length,n(g.units),g.picks.length,apart(d,g)]));
   }]
 };
-const ready = Promise.all(Object.entries(blocks).map(async ([id,[path,draw]])=>{
-  const box = $(id);
+async function block(id) {
+  const [path,draw] = blocks[id], box = $(id);
+  delete got[path];
   try {
     const r = await fetch(root+path,{credentials:"omit"});
     if (!r.ok) throw Error();
-    draw(box, got[path] = await r.json());
+    const d = await r.json();
+    box.replaceChildren();
+    draw(box, d);
+    // only a block that drew in full feeds Start here
+    got[path] = d;
   } catch {
     box.replaceChildren();
-    add(box,"p","Could not read this block. Reload the page to try again.");
+    add(add(box,"p","Could not read this block. "),"button","Try again").onclick = ()=>block(id).then(startHere);
   }
-})).then(()=>{
+}
+// Each line of Start here needs only its own blocks, so one failed read hides one line, not the whole box.
+function startHere() {
   const g = got["/sales/groups"], v = got["/overview"], s = got["/supplier/scorecard"], h = got["/humidity/alerts"], l = got["/lot/plan"];
   const top = g && g.groups.find(x=>x.stops.length>1), box = $("start");
-  if (!top || !v || !s || !h || !l) return;
-  add(box,"h2","Start here: pack "+top.orders.length+" orders for "+top.stops.map(x=>g.cities[x]).join(" and ")+" together");
-  add(box,"p","The stops are "+top.diameterKm.toFixed(1)+" km apart. One pick list covers "+n(top.units)+" component units in "+top.picks.length+
-    " lines. Packing each stop on its own takes "+apart(g,top)+" lines.");
+  box.replaceChildren();
+  const missing = Object.keys(blocks).filter(id=>!got[blocks[id][0]]);
+  if (missing.length===Object.keys(blocks).length) return;
+  if (top) {
+    add(box,"h2","Start here: pack "+top.orders.length+" orders for "+top.stops.map(x=>g.cities[x]).join(" and ")+" together");
+    add(box,"p","The stops are "+top.diameterKm.toFixed(1)+" km apart. One pick list covers "+n(top.units)+" component units in "+top.picks.length+
+      " lines. Packing each stop on its own takes "+apart(g,top)+" lines.");
+    table(box,["Part","Lot","#Units"],top.picks.map(p=>[p.part,p.lot.slice(0,8),n(p.quantity)]));
+  } else add(box,"h2","Start here");
   const link = (to,text) => add(box,"a",text).href = to;
-  link("#stops","Compare all "+g.groups.length+" stop groups");
-  link("#late","Stock covers all remaining items on "+g.groups.reduce((sum,x)=>sum+x.orders.length,0)+" of "+v.sales.lateOrders+" late orders on Dec 11");
-  link("#suppliers","Worst supplier: "+s.suppliers[0].name+", "+pct(s.suppliers[0].onTimePct)+" of deliveries on time");
-  link("#humidity","Damp air "+h.episode.startsInHours+" hours ahead on the replay clock, "+n(h.episode.softGoods.units)+" soft-goods units on hand");
-  link("#lots","Which lot ships next for each of "+l.items+" items");
-});
+  if (g) link("#stops","Compare all "+g.groups.length+" stop groups");
+  if (g && v) link("#late","Stock covers all remaining items on "+g.groups.reduce((sum,x)=>sum+x.orders.length,0)+" of "+v.sales.lateOrders+" late orders on Dec 11");
+  if (s) link("#suppliers","Worst supplier: "+s.suppliers[0].name+", "+pct(s.suppliers[0].onTimePct)+" of deliveries on time");
+  if (h) link("#humidity","Damp air "+h.episode.startsInHours+" hours ahead on the replay clock, "+n(h.episode.softGoods.units)+" soft-goods units on hand");
+  if (l) link("#lots","Which lot ships next for each of "+l.items+" items");
+  if (missing.length) add(add(box,"p",missing.length+" of "+Object.keys(blocks).length+" blocks could not be read. "),"button","Try again").onclick =
+    ()=>Promise.all(missing.map(block)).then(startHere);
+}
+Promise.all(Object.keys(blocks).map(block)).then(startHere);
 $("query").oninput=()=>{selected=null;render()};
 $("day").onchange=load;
 load();
