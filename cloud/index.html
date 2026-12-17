@@ -270,8 +270,13 @@ function startHere() {
     add(more,"summary","View all "+top.picks.length+" pick lines ("+n(top.units)+" units)");
     table(more,["Part","Lot","#Units"],top.picks.map(p=>[p.part,p.lot.slice(0,8),n(p.quantity)]));
   }
-  if (failed.length) add(add(box,"p",failed.length+" of "+ids.length+" blocks could not be read. "),"button","Try again").onclick =
-    ()=>Promise.all(failed.map(block)).then(startHere);
+  if (failed.length) add(add(box,"p",failed.length+" of "+ids.length+" blocks could not be read. "),"button","Try again").onclick = retry;
+}
+// Picks the blocks to read again at click time, and redraws Start here as each one lands, not after the slowest.
+function retry() {
+  const again = Object.keys(blocks).filter(id=>!got[blocks[id][0]] && !reading[id]).map(id=>block(id).then(startHere));
+  startHere();
+  return Promise.all(again);
 }
 Promise.all(Object.keys(blocks).map(block)).then(startHere);
 $("query").oninput=()=>{selected=null;render()};
